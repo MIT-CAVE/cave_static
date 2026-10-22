@@ -1,4 +1,4 @@
-import { Grid, Paper, Typography } from '@mui/material'
+import { Grid, Paper, Typography, useMediaQuery } from '@mui/material'
 import PropTypes from 'prop-types'
 import { useSelector } from 'react-redux'
 
@@ -14,7 +14,7 @@ const styles = {
   root: {
     position: 'relative',
     minWidth: PROP_MIN_WIDTH,
-    p: 2,
+    p: 1,
   },
   title: {
     mx: 1,
@@ -75,10 +75,16 @@ const styles = {
 const PropNumberIcon = ({ prop, sx = [], ...props }) => {
   const { name, value, icon, style } = prop
   const numberFormatProps = useSelector(selectNumberFormatPropsFn)(prop)
+  const isMobile = useMediaQuery('(max-width: 768px)')
   return (
     <Paper
       elevation={2}
-      sx={[styles.root, style, ...forceArray(sx)]}
+      sx={[
+        styles.root,
+        style,
+        isMobile && { p: 0.6 },
+        ...forceArray(sx),
+      ]}
       // {...props}
     >
       <Grid container spacing={3} sx={{ flexDirection: 'column' }}>
@@ -92,7 +98,10 @@ const PropNumberIcon = ({ prop, sx = [], ...props }) => {
             </Grid>
           )}
           {value != null && (
-            <Typography sx={styles.value}>
+            <Typography sx={[
+              styles.value,
+              isMobile && { fontSize: '1.3rem', px: 1 },
+            ]}>
               {NumberFormat.format(value, numberFormatProps)}
             </Typography>
           )}
