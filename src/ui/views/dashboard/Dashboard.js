@@ -1,4 +1,11 @@
-import { Container, Paper, Fab, CircularProgress, Box } from '@mui/material'
+import {
+  Container,
+  Paper,
+  Fab,
+  CircularProgress,
+  Box,
+  useMediaQuery,
+} from '@mui/material'
 import PropTypes from 'prop-types'
 import * as R from 'ramda'
 import {
@@ -262,12 +269,14 @@ const Dashboard = () => {
   const currentPage = useSelector(selectCurrentPage)
   const leftBar = useSelector(selectLeftAppBarDisplay)
   const rightBar = useSelector(selectRightAppBarDisplay)
+  const isMobile = useMediaQuery('(max-width: 768px)')
 
   useEffect(() => {
     setCursor(editLayoutMode ? 'grab' : 'auto')
   }, [editLayoutMode])
 
   const lineLength = pageLayout.length === 9 ? 3 : 2
+  const gridColumns = isMobile ? 1 : lineLength
 
   const maximizedChart = useMemo(
     () =>
@@ -539,6 +548,23 @@ const Dashboard = () => {
     [pageLayout, translateLayoutToGrid]
   )
 
+  const displayGridLayout = useMemo(
+    () =>
+      isMobile
+        ? gridLayout
+            .filter(({ i }) => i !== 'null')
+            .map((item, y) => ({
+              ...item,
+              x: 0,
+              y,
+              w: gridColumns,
+              h: 1,
+              static: true,
+            }))
+        : gridLayout,
+    [gridColumns, gridLayout, isMobile]
+  )
+
   return (
     <>
       {/* Shared Modals */}
@@ -581,7 +607,8 @@ const Dashboard = () => {
         <div
           style={{
             flex: '1 1 auto',
-            overflow: 'hidden',
+            overflowX: 'hidden',
+            overflowY: isMobile ? 'auto' : 'hidden',
             width: '100%',
             height: '100%',
           }}
@@ -594,9 +621,9 @@ const Dashboard = () => {
                   className="layout"
                   {...{ width }}
                   margin={R.isNil(maximizedChart) ? [8, 8] : [0, 0]}
-                  cols={lineLength}
+                  cols={gridColumns}
                   maxRows={lineLength}
-                  layout={gridLayout}
+                  layout={displayGridLayout}
                   rowHeight={
                     (height -
                       (R.isNil(maximizedChart) ? 8 * (lineLength + 1) : 0)) /
@@ -610,7 +637,7 @@ const Dashboard = () => {
                   onDragStop={handleDragStop}
                   onResizeStop={handleResizeStop}
                 >
-                  {gridLayout.map((gridItem) => {
+                  {displayGridLayout.map((gridItem) => {
                     if (
                       R.isNotNil(maximizedChart) &&
                       gridItem.i !== maximizedChart
@@ -624,7 +651,7 @@ const Dashboard = () => {
                       : {
                           x: 0,
                           y: 0,
-                          w: lineLength,
+                          w: gridColumns,
                           h: lineLength,
                           static: true,
                         }
@@ -636,14 +663,18 @@ const Dashboard = () => {
                             : `${gridItem.x}x${gridItem.y}null`
                         }
                         data-grid={R.mergeLeft({
-                          isDraggable: chartObj != null && editLayoutMode,
-                          isResizable: chartObj != null && editLayoutMode,
-                          resizeHandles: findResizeHandles(
-                            chartObj,
-                            gridItem,
-                            index,
-                            gridLayout
-                          ),
+                          isDraggable:
+                            !isMobile && chartObj != null && editLayoutMode,
+                          isResizable:
+                            !isMobile && chartObj != null && editLayoutMode,
+                          resizeHandles: isMobile
+                            ? []
+                            : findResizeHandles(
+                                chartObj,
+                                gridItem,
+                                index,
+                                gridLayout
+                              ),
                         })(dataGrid)}
                         sx={{
                           display: 'flex',
