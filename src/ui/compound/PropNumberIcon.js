@@ -79,12 +79,7 @@ const PropNumberIcon = ({ prop, sx = [], ...props }) => {
   return (
     <Paper
       elevation={2}
-      sx={[
-        styles.root,
-        style,
-        isMobile && { p: 0.6 },
-        ...forceArray(sx),
-      ]}
+      sx={[styles.root, style, isMobile && { p: 0.6 }, ...forceArray(sx)]}
       // {...props}
     >
       <Grid container spacing={3} sx={{ flexDirection: 'column' }}>
@@ -98,10 +93,9 @@ const PropNumberIcon = ({ prop, sx = [], ...props }) => {
             </Grid>
           )}
           {value != null && (
-            <Typography sx={[
-              styles.value,
-              isMobile && { fontSize: '1.3rem', px: 1 },
-            ]}>
+            <Typography
+              sx={[styles.value, isMobile && { fontSize: '1.3rem', px: 1 }]}
+            >
               {NumberFormat.format(value, numberFormatProps)}
             </Typography>
           )}
