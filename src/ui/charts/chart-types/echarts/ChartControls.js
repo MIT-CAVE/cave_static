@@ -5,6 +5,7 @@ import {
   Slider,
   Typography,
   styled,
+  useMediaQuery,
 } from '@mui/material'
 import { memo, useMemo } from 'react'
 
@@ -147,6 +148,7 @@ const ChartControls = ({
   numBuckets,
   onNumBucketsChange,
 }) => {
+  const isMobile = useMediaQuery('(max-width: 768px)')
   const showSort = path && xAxisOrder !== undefined
   const showSync = syncAxes !== undefined && onSyncAxesChange
   const showBuckets = numBuckets !== undefined && onNumBucketsChange
@@ -154,9 +156,16 @@ const ChartControls = ({
   return (
     <Box
       sx={{
-        position: 'absolute',
-        right: 20,
-        bottom: 5,
+        ...(isMobile
+          ? {
+              position: 'relative',
+              padding: 1,
+            }
+          : {
+              position: 'absolute',
+              right: 20,
+              bottom: 5,
+            }),
         display: 'flex',
         flexDirection: 'row-reverse',
         gap: 2,

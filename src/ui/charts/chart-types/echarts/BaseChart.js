@@ -197,6 +197,7 @@ const FlexibleChart = memo(
           display: 'flex',
           flexDirection: 'column',
           flex: '1 1 auto',
+          backgroundColor: '#4a4a4a',
         }}
       >
         <FlexibleContainer onResize={handleResize}>
