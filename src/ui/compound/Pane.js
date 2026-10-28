@@ -1,7 +1,19 @@
-import { Box, Drawer, IconButton, Stack, Typography } from '@mui/material'
+import {
+  Box,
+  Drawer,
+  IconButton,
+  Stack,
+  Typography,
+  useMediaQuery,
+} from '@mui/material'
 import PropTypes from 'prop-types'
 import * as R from 'ramda'
-import { MdPushPin, MdOutlinePushPin } from 'react-icons/md'
+import {
+  MdPushPin,
+  MdOutlinePushPin,
+  MdChevronLeft,
+  MdChevronRight,
+} from 'react-icons/md'
 
 import FetchedIcon from './FetchedIcon'
 
@@ -23,6 +35,18 @@ const styles = {
     maxWidth: `calc(100vw - ${2 * APP_BAR_WIDTH + 1}px)`,
     overflow: 'auto',
     position: 'relative',
+  },
+  mobileDrawer: {
+    '& .MuiDrawer-paper': {
+      width: '100vw',
+      maxWidth: '100vw',
+      boxSizing: 'border-box',
+    },
+  },
+  mobileContent: {
+    width: '100%',
+    minWidth: 0,
+    maxWidth: '100%',
   },
   header: {
     display: 'flex',
@@ -46,6 +70,9 @@ const styles = {
     border: 'none',
     pointerEvents: '',
   },
+  backButton: {
+    fontSize: '30px',
+  },
 }
 
 const PaneRoot = ({
@@ -53,6 +80,7 @@ const PaneRoot = ({
   elevation = 3,
   open,
   side,
+  isMobile,
   sx = [],
   ...props
 }) => (
@@ -60,9 +88,10 @@ const PaneRoot = ({
     sx={[
       R.assocPath(
         ['& .MuiDrawer-paper', side],
-        `${APP_BAR_WIDTH + 1}px`,
+        isMobile ? 0 : `${APP_BAR_WIDTH + 1}px`,
         styles.drawer
       ),
+      isMobile && styles.mobileDrawer,
       ...forceArray(sx),
     ]}
     anchor={side}
@@ -75,6 +104,7 @@ PaneRoot.propTypes = {
   elevation: PropTypes.oneOf([...Array(25).keys()]),
   open: PropTypes.bool,
   side: PropTypes.string,
+  isMobile: PropTypes.bool,
   sx: PropTypes.oneOfType([
     PropTypes.arrayOf(
       PropTypes.oneOfType([PropTypes.func, PropTypes.object, PropTypes.bool])
@@ -91,10 +121,16 @@ const PaneHeader = ({
   rightButton,
   pin,
   onPin,
+  onBack,
   side,
   sx = [],
   ...props
 }) => {
+  const backButton = (
+    <IconButton sx={styles.backButton} onClick={() => onBack(side)}>
+      {side === 'left' ? <MdChevronLeft /> : <MdChevronRight />}
+    </IconButton>
+  )
   const pinButton = (
     <IconButton
       sx={[
@@ -110,12 +146,14 @@ const PaneHeader = ({
   return (
     <Box sx={[styles.header, ...forceArray(sx)]} {...props}>
       {pin != null && side === 'right' && pinButton}
+      {side === 'left' && backButton}
       <Box sx={styles.leftButton}>{leftButton}</Box>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Typography variant="h6">{title}</Typography>
         <FetchedIcon {...{ iconName }} />
       </Stack>
       <Box sx={styles.rightButton}>{rightButton}</Box>
+      {side === 'right' && backButton}
       {pin != null && side === 'left' && pinButton}
     </Box>
   )
@@ -135,6 +173,7 @@ PaneHeader.propTypes = {
   leftButton: PropTypes.node,
   pin: PropTypes.bool,
   onPin: PropTypes.func,
+  onBack: PropTypes.func,
 }
 
 const Pane = ({
@@ -144,27 +183,41 @@ const Pane = ({
   rightButton,
   pin,
   onPin,
+  onBack,
   side,
   width = 'auto',
   open,
   children,
   ...props
-}) => (
-  <PaneRoot open={!!open} side={side} {...props}>
-    <PaneHeader
-      title={name}
-      {...{ iconName, leftButton, rightButton, pin, onPin, side }}
-    />
-    <Box sx={[{ minWidth: PANE_WIDTH, width }, styles.content]}>
-      <Box sx={{ minWidth: 'max-content' }}>{children}</Box>
-    </Box>
-  </PaneRoot>
-)
+}) => {
+  const isMobile = useMediaQuery('(max-width: 768px)')
+
+  return (
+    <PaneRoot open={!!open} side={side} {...{ isMobile, ...props }}>
+      <PaneHeader
+        title={name}
+        {...{ iconName, leftButton, rightButton, pin, onPin, onBack, side }}
+      />
+      <Box
+        sx={[
+          { minWidth: isMobile ? 0 : PANE_WIDTH, width },
+          styles.content,
+          isMobile && styles.mobileContent,
+        ]}
+      >
+        <Box sx={isMobile ? styles.mobileContent : { minWidth: 'max-content' }}>
+          {children}
+        </Box>
+      </Box>
+    </PaneRoot>
+  )
+}
 Pane.propTypes = {
   name: PropTypes.string,
   width: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   children: PropTypes.node,
   side: PropTypes.string,
+  onBack: PropTypes.func,
 }
 
 export { PaneHeader, PaneRoot }

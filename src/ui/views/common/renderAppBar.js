@@ -1,4 +1,4 @@
-import { ClickAwayListener, Box } from '@mui/material'
+import { ClickAwayListener, Box, useMediaQuery } from '@mui/material'
 import * as R from 'ramda'
 import { memo, useCallback } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
@@ -46,9 +46,12 @@ const LeftAppBar = memo(() => {
   const leftPin = useSelector(selectLeftPinPane)
   const rightGroupedAppBar = useSelector(selectRightGroupedAppBar)
   const mirrorMode = useSelector(selectMirrorMode)
+  const isMobile = useMediaQuery('(max-width: 768px)')
+
+  const isLeftOpen = leftOpen !== ''
   return (
     <>
-      {leftBar && (
+      {leftBar && (!isMobile || !isLeftOpen) && (
         <AppBar
           appBar={mirrorMode ? rightGroupedAppBar : leftGroupedAppBar}
           open={leftOpen}
@@ -69,9 +72,12 @@ const RightAppBar = memo(() => {
   const rightPin = useSelector(selectRightPinPane)
   const leftGroupedAppBar = useSelector(selectLeftGroupedAppBar)
   const mirrorMode = useSelector(selectMirrorMode)
+  const isMobile = useMediaQuery('(max-width: 768px)')
+
+  const isRightOpen = rightOpen !== ''
   return (
     <>
-      {rightBar && (
+      {rightBar && (!isMobile || !isRightOpen) && (
         <AppBar
           appBar={mirrorMode ? leftGroupedAppBar : rightGroupedAppBar}
           open={rightOpen}
@@ -184,6 +190,16 @@ const Panes = memo(() => {
     }
   }
 
+  const onBack = (side) => {
+    dispatch(
+      mutateLocal({
+        path: ['panes', 'paneState', side],
+        value: {},
+        sync: !includesPath(R.values(sync), ['panes', 'paneState', side]),
+      })
+    )
+  }
+
   return (
     <ClickAwayListener onClickAway={handlePaneClickAway}>
       <Box>
@@ -197,6 +213,7 @@ const Panes = memo(() => {
                   pane,
                   side,
                   ...getPinObj(side),
+                  onBack,
                 })}
               </Box>
             ) : (

@@ -99,14 +99,22 @@ PaneWrapper.propTypes = {
   side: PropTypes.oneOf(['left', 'right']),
 }
 
-const renderAppPane = ({ open, openPanesData, pane, side, pin, onPin }) => {
+const renderAppPane = ({
+  open,
+  openPanesData,
+  pane,
+  side,
+  pin,
+  onPin,
+  onBack,
+}) => {
   let { width, variant, ...paneProps } = pane
   // Make `PANE_WIDTH` the default width for the Session pane
   const paneWidth =
     variant === paneId.SESSION && width == null ? PANE_WIDTH : width
   return (
     <PaneWrapper
-      {...{ open, variant, side, pin, onPin }}
+      {...{ open, variant, side, pin, onPin, onBack }}
       width={paneWidth}
       pane={paneProps}
     >
