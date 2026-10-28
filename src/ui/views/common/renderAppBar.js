@@ -48,7 +48,7 @@ const LeftAppBar = memo(() => {
   const mirrorMode = useSelector(selectMirrorMode)
   const isMobile = useMediaQuery('(max-width: 768px)')
 
-  const isLeftOpen = leftOpen !== ''
+  const isLeftOpen = R.isNotNil(leftOpen)
   return (
     <>
       {leftBar && (!isMobile || !isLeftOpen) && (
@@ -74,7 +74,7 @@ const RightAppBar = memo(() => {
   const mirrorMode = useSelector(selectMirrorMode)
   const isMobile = useMediaQuery('(max-width: 768px)')
 
-  const isRightOpen = rightOpen !== ''
+  const isRightOpen = R.isNotNil(rightOpen)
   return (
     <>
       {rightBar && (!isMobile || !isRightOpen) && (
@@ -127,7 +127,7 @@ const Panes = memo(() => {
         xPosition < window.innerWidth - (APP_BAR_WIDTH + PANE_WIDTH)
       R.forEach(
         ([side, open, pin, pageClick]) => {
-          if (!pin && R.isNotNil(open) && open !== '' && pageClick) {
+          if (!pin && R.isNotNil(open) && pageClick) {
             dispatch(
               mutateLocal({
                 path: ['panes', 'paneState', side],
@@ -205,7 +205,7 @@ const Panes = memo(() => {
       <Box>
         {R.map(
           ([side, open, pane, openPanesData]) =>
-            R.isNotEmpty(open) ? (
+            R.isNotNil(open) ? (
               <Box key={side} sx={styles.pane}>
                 {renderAppPane({
                   open,

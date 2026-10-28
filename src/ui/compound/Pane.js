@@ -127,7 +127,7 @@ const PaneHeader = ({
   ...props
 }) => {
   const backButton = (
-    <IconButton sx={styles.backButton} onClick={() => onBack(side)}>
+    <IconButton sx={styles.backButton} onClick={() => onBack?.(side)}>
       {side === 'left' ? <MdChevronLeft /> : <MdChevronRight />}
     </IconButton>
   )
@@ -193,7 +193,7 @@ const Pane = ({
   const isMobile = useMediaQuery('(max-width: 768px)')
 
   return (
-    <PaneRoot open={!!open} side={side} {...{ isMobile, ...props }}>
+    <PaneRoot open={open} side={side} {...{ isMobile, ...props }}>
       <PaneHeader
         title={name}
         {...{ iconName, leftButton, rightButton, pin, onPin, onBack, side }}

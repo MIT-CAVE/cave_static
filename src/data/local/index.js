@@ -100,11 +100,11 @@ const reconcileLocalState = (localState, serverData) => {
   if (nextState.panes?.paneState && serverData.panes?.data) {
     const validPanes = serverData.panes.data
     const leftOpen = nextState.panes.paneState.left?.open
-    if (leftOpen && !validPanes[leftOpen]) {
+    if (leftOpen != null && !validPanes[leftOpen]) {
       nextState = dissocPath(['panes', 'paneState', 'left', 'open'], nextState)
     }
     const rightOpen = nextState.panes.paneState.right?.open
-    if (rightOpen && !validPanes[rightOpen]) {
+    if (rightOpen != null && !validPanes[rightOpen]) {
       nextState = dissocPath(['panes', 'paneState', 'right', 'open'], nextState)
     }
   }

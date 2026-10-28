@@ -78,7 +78,7 @@ const RefreshButton = () => {
 
 const PaneWrapper = ({ open, pane, side, width, variant, ...props }) => (
   <Pane
-    open={!!open}
+    open={R.isNotNil(open)}
     name={R.propOr(open, 'name')(pane)}
     iconName={R.propOr('bi/BiError', 'icon', pane)}
     side={side}

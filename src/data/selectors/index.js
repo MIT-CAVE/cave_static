@@ -750,14 +750,14 @@ export const selectPaneState = createSelector(
 )
 export const selectLeftOpenPane = createSelector(
   selectPaneState,
-  (data) => data?.left?.open ?? ''
+  (data) => data?.left?.open ?? null
 )
 export const selectLeftPinPane = createSelector(selectPaneState, (data) =>
   Boolean(data?.left?.pin)
 )
 export const selectRightOpenPane = createSelector(
   selectPaneState,
-  (data) => data?.right?.open ?? ''
+  (data) => data?.right?.open ?? null
 )
 export const selectRightPinPane = createSelector(selectPaneState, (data) =>
   Boolean(data?.right?.pin)
