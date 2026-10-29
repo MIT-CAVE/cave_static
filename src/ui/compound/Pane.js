@@ -146,7 +146,7 @@ const PaneHeader = ({
   )
   return (
     <Box sx={[styles.header, ...forceArray(sx)]} {...props}>
-      {pin != null && side === 'right' && pinButton}
+      {pin != null && side === 'right' && !isMobile && pinButton}
       {side === 'left' && isMobile && backButton}
       <Box sx={styles.leftButton}>{leftButton}</Box>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -155,7 +155,7 @@ const PaneHeader = ({
       </Stack>
       <Box sx={styles.rightButton}>{rightButton}</Box>
       {side === 'right' && isMobile && backButton}
-      {pin != null && side === 'left' && pinButton}
+      {pin != null && side === 'left' && !isMobile && pinButton}
     </Box>
   )
 }
