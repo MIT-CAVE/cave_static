@@ -153,12 +153,16 @@ const renderGrid = ({ layout, unusedItems, ...other }) => {
           display: 'grid',
           gridTemplateColumns: `repeat(${numColumnsOptimal},minmax(max-content,${maxColWidth}))`,
           gridTemplateRows: `repeat(${numRowsOptimal},minmax(min-content,${maxRowHeight}))`,
+          '@media (max-width: 768px)': {
+            gridTemplateColumns: `repeat(${numColumnsOptimal},minmax(0, 1fr))`,
+          },
           gridColumnStart: column,
           gridRowStart: row,
           gridAutoFlow,
           gap: 1.5,
           height,
           width,
+          minWidth: 0,
           ...style,
         }}
       >

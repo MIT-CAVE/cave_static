@@ -41,12 +41,15 @@ const styles = {
       width: '100vw',
       maxWidth: '100vw',
       boxSizing: 'border-box',
+      overflowX: 'hidden',
     },
   },
   mobileContent: {
     width: '100%',
     minWidth: 0,
     maxWidth: '100%',
+    overflowX: 'hidden',
+    overflowY: 'auto',
   },
   header: {
     display: 'flex',
