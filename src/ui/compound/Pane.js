@@ -126,6 +126,7 @@ const PaneHeader = ({
   sx = [],
   ...props
 }) => {
+  const isMobile = useMediaQuery('(max-width: 768px)')
   const backButton = (
     <IconButton sx={styles.backButton} onClick={() => onBack?.(side)}>
       {side === 'left' ? <MdChevronLeft /> : <MdChevronRight />}
@@ -146,14 +147,14 @@ const PaneHeader = ({
   return (
     <Box sx={[styles.header, ...forceArray(sx)]} {...props}>
       {pin != null && side === 'right' && pinButton}
-      {side === 'left' && backButton}
+      {side === 'left' && isMobile && backButton}
       <Box sx={styles.leftButton}>{leftButton}</Box>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Typography variant="h6">{title}</Typography>
         <FetchedIcon {...{ iconName }} />
       </Stack>
       <Box sx={styles.rightButton}>{rightButton}</Box>
-      {side === 'right' && backButton}
+      {side === 'right' && isMobile && backButton}
       {pin != null && side === 'left' && pinButton}
     </Box>
   )
