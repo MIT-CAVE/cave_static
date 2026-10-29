@@ -10,6 +10,7 @@ import {
 } from '../../../utils/enums'
 
 import {
+  PropAudio,
   PropCheckbox,
   PropComboBox,
   PropComboBoxMulti,
@@ -68,6 +69,7 @@ const getTogglePropRenderFn = R.cond([
   [R.T, invalidVariant('toggle')],
 ])
 const getMediaPropRenderFn = R.cond([
+  [R.equals(propVariant.AUDIO), R.always(PropAudio)],
   [R.equals(propVariant.PICTURE), R.always(PropPicture)],
   [R.equals(propVariant.VIDEO), R.always(PropVideo)],
   [R.T, invalidVariant('media')],
@@ -104,7 +106,7 @@ const getSelectorPropRenderFn = R.cond([
   [R.T, invalidVariant('selector')],
 ])
 const getDatePropRenderFn = R.cond([
-  [R.isNil, R.always(PropDateTime)],
+  [R.isNil, R.always(PropDate)],
   [R.equals(propVariant.DATE), R.always(PropDate)],
   [R.equals(propVariant.DATETIME), R.always(PropDateTime)],
   [R.equals(propVariant.TIME), R.always(PropTime)],

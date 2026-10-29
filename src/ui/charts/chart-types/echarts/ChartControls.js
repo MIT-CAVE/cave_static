@@ -141,6 +141,7 @@ const BucketsControl = ({ numBuckets, onNumBucketsChange }) => (
 )
 
 const ChartControls = ({
+  sortable,
   path,
   xAxisOrder,
   syncAxes,
@@ -149,7 +150,7 @@ const ChartControls = ({
   onNumBucketsChange,
 }) => {
   const isMobile = useMediaQuery('(max-width: 768px)')
-  const showSort = path && xAxisOrder !== undefined
+  const showSort = sortable && path && xAxisOrder !== undefined
   const showSync = syncAxes !== undefined && onSyncAxesChange
   const showBuckets = numBuckets !== undefined && onNumBucketsChange
 

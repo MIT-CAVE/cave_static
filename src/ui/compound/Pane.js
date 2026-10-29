@@ -7,7 +7,6 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import PropTypes from 'prop-types'
-import * as R from 'ramda'
 import {
   MdPushPin,
   MdOutlinePushPin,
@@ -88,15 +87,7 @@ const PaneRoot = ({
   ...props
 }) => (
   <Drawer
-    sx={[
-      R.assocPath(
-        ['& .MuiDrawer-paper', side],
-        isMobile ? 0 : `${APP_BAR_WIDTH + 1}px`,
-        styles.drawer
-      ),
-      isMobile && styles.mobileDrawer,
-      ...forceArray(sx),
-    ]}
+    sx={[styles.drawer, isMobile && styles.mobileDrawer, ...forceArray(sx)]}
     anchor={side}
     variant={open ? 'permanent' : 'persistent'} // 'temporary'
     {...{ disabled, elevation, open, ...props }}
