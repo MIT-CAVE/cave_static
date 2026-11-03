@@ -1,6 +1,12 @@
-import { ClickAwayListener, Box, useMediaQuery } from '@mui/material'
+import {
+  ClickAwayListener,
+  Box,
+  IconButton,
+  useMediaQuery,
+} from '@mui/material'
 import * as R from 'ramda'
 import { memo, useCallback } from 'react'
+import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
 import { useDispatch, useSelector } from 'react-redux'
 
 import AppBar from './AppBar'
@@ -39,61 +45,150 @@ const styles = {
     height: '100%',
     top: 0,
   },
+  paneSlider: {
+    position: 'fixed',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    zIndex: 1301,
+    width: 36,
+    height: 72,
+    bgcolor: '#fff',
+    color: '#333',
+    boxShadow: 2,
+    '&:hover': {
+      bgcolor: 'grey.200',
+    },
+  },
 }
 
-const LeftAppBar = memo(() => {
-  const leftBar = useSelector(selectLeftAppBarDisplay)
-  const leftGroupedAppBar = useSelector(selectLeftGroupedAppBar)
-  const leftOpen = useSelector(selectLeftOpenPane)
-  const leftPin = useSelector(selectLeftPinPane)
-  const rightGroupedAppBar = useSelector(selectRightGroupedAppBar)
-  const mirrorMode = useSelector(selectMirrorMode)
-  const isMobile = useMediaQuery('(max-width: 768px)')
+const LeftAppBar = memo(
+  ({
+    isLeftAppBarOpenMobile,
+    isAppBarOpenMobile,
+    onOpenAppBarMobile,
+    onCloseAppBarMobile,
+  }) => {
+    const leftBar = useSelector(selectLeftAppBarDisplay)
+    const leftGroupedAppBar = useSelector(selectLeftGroupedAppBar)
+    const leftOpen = useSelector(selectLeftOpenPane)
+    const leftPin = useSelector(selectLeftPinPane)
+    const rightGroupedAppBar = useSelector(selectRightGroupedAppBar)
+    const mirrorMode = useSelector(selectMirrorMode)
+    const isMobile = useMediaQuery('(max-width: 768px)')
 
-  const isLeftOpen = R.isNotNil(leftOpen)
-  return (
-    <>
-      {leftBar && (!isMobile || !isLeftOpen) && (
-        <AppBar
-          appBar={mirrorMode ? rightGroupedAppBar : leftGroupedAppBar}
-          open={leftOpen}
-          pin={leftPin}
-          side="left"
-          source={mirrorMode ? 'right' : 'left'}
-        />
-      )}
-    </>
-  )
-})
+    return (
+      <>
+        {leftBar && (!isMobile || isLeftAppBarOpenMobile) && (
+          <AppBar
+            appBar={mirrorMode ? rightGroupedAppBar : leftGroupedAppBar}
+            open={leftOpen}
+            pin={leftPin}
+            side="left"
+            source={mirrorMode ? 'right' : 'left'}
+            mobileExpanded={isMobile && isLeftAppBarOpenMobile}
+            onMobileItemSelected={isMobile ? onCloseAppBarMobile : undefined}
+          />
+        )}
+        {leftBar &&
+          isMobile &&
+          !leftOpen &&
+          !isAppBarOpenMobile &&
+          onOpenAppBarMobile && (
+            <IconButton
+              aria-label="Open left app bar"
+              sx={[
+                styles.paneSlider,
+                { left: 0, borderRadius: '0 36px 36px 0' },
+              ]}
+              onClick={onOpenAppBarMobile}
+            >
+              <MdChevronRight />
+            </IconButton>
+          )}
+        {leftBar &&
+          isMobile &&
+          !leftOpen &&
+          isLeftAppBarOpenMobile &&
+          onCloseAppBarMobile && (
+            <IconButton
+              aria-label="Close left app bar"
+              sx={[
+                styles.paneSlider,
+                { right: 0, borderRadius: '36px 0 0 36px' },
+              ]}
+              onClick={onCloseAppBarMobile}
+            >
+              <MdChevronLeft />
+            </IconButton>
+          )}
+      </>
+    )
+  }
+)
 LeftAppBar.displayName = 'LeftAppBar'
 
-const RightAppBar = memo(() => {
-  const rightBar = useSelector(selectRightAppBarDisplay)
-  const rightGroupedAppBar = useSelector(selectRightGroupedAppBar)
-  const rightOpen = useSelector(selectRightOpenPane)
-  const rightPin = useSelector(selectRightPinPane)
-  const leftGroupedAppBar = useSelector(selectLeftGroupedAppBar)
-  const mirrorMode = useSelector(selectMirrorMode)
-  const isMobile = useMediaQuery('(max-width: 768px)')
+const RightAppBar = memo(
+  ({
+    isRightAppBarOpenMobile,
+    isAppBarOpenMobile,
+    onOpenAppBarMobile,
+    onCloseAppBarMobile,
+  }) => {
+    const rightBar = useSelector(selectRightAppBarDisplay)
+    const rightGroupedAppBar = useSelector(selectRightGroupedAppBar)
+    const rightOpen = useSelector(selectRightOpenPane)
+    const rightPin = useSelector(selectRightPinPane)
+    const leftGroupedAppBar = useSelector(selectLeftGroupedAppBar)
+    const mirrorMode = useSelector(selectMirrorMode)
+    const isMobile = useMediaQuery('(max-width: 768px)')
 
-  const isRightOpen = R.isNotNil(rightOpen)
-  return (
-    <>
-      {rightBar && (!isMobile || !isRightOpen) && (
-        <AppBar
-          appBar={mirrorMode ? leftGroupedAppBar : rightGroupedAppBar}
-          open={rightOpen}
-          pin={rightPin}
-          side="right"
-          source={mirrorMode ? 'left' : 'right'}
-        />
-      )}
-    </>
-  )
-})
+    return (
+      <>
+        {rightBar && (!isMobile || isRightAppBarOpenMobile) && (
+          <AppBar
+            appBar={mirrorMode ? leftGroupedAppBar : rightGroupedAppBar}
+            open={rightOpen}
+            pin={rightPin}
+            side="right"
+            source={mirrorMode ? 'left' : 'right'}
+            mobileExpanded={isMobile && isRightAppBarOpenMobile}
+            onMobileItemSelected={isMobile ? onCloseAppBarMobile : undefined}
+          />
+        )}
+        {rightBar && isMobile && !isAppBarOpenMobile && onOpenAppBarMobile && (
+          <IconButton
+            aria-label="Open right app bar"
+            sx={[
+              styles.paneSlider,
+              { right: 0, borderRadius: '36px 0 0 36px' },
+            ]}
+            onClick={onOpenAppBarMobile}
+          >
+            <MdChevronLeft />
+          </IconButton>
+        )}
+        {rightBar &&
+          isMobile &&
+          isRightAppBarOpenMobile &&
+          onCloseAppBarMobile && (
+            <IconButton
+              aria-label="Close right app bar"
+              sx={[
+                styles.paneSlider,
+                { left: 0, borderRadius: '0 36px 36px 0' },
+              ]}
+              onClick={onCloseAppBarMobile}
+            >
+              <MdChevronRight />
+            </IconButton>
+          )}
+      </>
+    )
+  }
+)
 RightAppBar.displayName = 'RightAppBar'
 
-const Panes = memo(() => {
+const Panes = memo(({ onBackToAppBar }) => {
   const leftAppBarData = useSelector(selectLeftAppBarData)
   const leftBar = useSelector(selectLeftAppBarDisplay)
   const leftOpen = useSelector(selectLeftOpenPane)
@@ -200,6 +295,7 @@ const Panes = memo(() => {
         sync: !includesPath(R.values(sync), ['panes', 'paneState', side]),
       })
     )
+    onBackToAppBar?.(side)
   }
 
   return (

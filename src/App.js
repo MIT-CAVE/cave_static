@@ -4,7 +4,7 @@ import { StyledEngineProvider } from '@mui/material/styles'
 import { LocalizationProvider } from '@mui/x-date-pickers'
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
 import * as R from 'ramda'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 
 import { mutateLocal } from './data/local'
@@ -135,6 +135,7 @@ const SessionPane = () => (
 )
 
 const App = () => {
+  const [mobileAppBarSide, setMobileAppBarSide] = useState(null)
   const dispatch = useDispatch()
   const currentPage = useSelector(selectCurrentPage)
   const appBarData = useSelector(selectAppBarData)
@@ -206,7 +207,12 @@ const App = () => {
     <StyledEngineProvider injectFirst>
       <ThemeProvider theme={caveTheme}>
         <Box sx={styles.root}>
-          <LeftAppBar />
+          <LeftAppBar
+            isLeftAppBarOpenMobile={mobileAppBarSide === 'left'}
+            isAppBarOpenMobile={mobileAppBarSide !== null}
+            onOpenAppBarMobile={() => setMobileAppBarSide('left')}
+            onCloseAppBarMobile={() => setMobileAppBarSide(null)}
+          />
           <LocalizationProvider dateAdapter={AdapterDayjs}>
             <Box sx={styles.page}>
               <Loader />
@@ -217,14 +223,19 @@ const App = () => {
                   <Box sx={styles.content}>
                     <Dashboard />
                   </Box>
-                  <Panes />
+                  <Panes onBackToAppBar={setMobileAppBarSide} />
                   <AppModal />
                   <Draggables />
                 </Box>
               </ErrorBoundary>
             </Box>
           </LocalizationProvider>
-          <RightAppBar />
+          <RightAppBar
+            isRightAppBarOpenMobile={mobileAppBarSide === 'right'}
+            isAppBarOpenMobile={mobileAppBarSide !== null}
+            onOpenAppBarMobile={() => setMobileAppBarSide('right')}
+            onCloseAppBarMobile={() => setMobileAppBarSide(null)}
+          />
         </Box>
         <VirtualKeyboard />
       </ThemeProvider>

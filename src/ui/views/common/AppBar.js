@@ -11,6 +11,8 @@ import {
   selectSessionLoading,
   selectIgnoreLoading,
   selectDataLoading,
+  selectPages,
+  selectPanesData,
 } from '../../../data/selectors'
 import { APP_BAR_WIDTH } from '../../../utils/constants'
 import { paneId } from '../../../utils/enums'
@@ -28,6 +30,14 @@ const styles = {
     width: `${APP_BAR_WIDTH}px`,
     borderColor: 'rgb(128 128 128)',
     bgcolor: 'background.paper',
+  },
+  mobileExpandedRoot: {
+    position: 'fixed',
+    inset: 0,
+    zIndex: 1300,
+    width: '100vw',
+    height: '100vh',
+    boxSizing: 'border-box',
   },
   rightRoot: {
     borderLeft: 1,
@@ -59,8 +69,44 @@ const styles = {
       },
     }),
   },
+  mobileNavSection: {
+    alignItems: 'stretch',
+  },
+  mobileTab: {
+    width: '100%',
+    minWidth: 0,
+    minHeight: 56,
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+    gap: 2,
+    px: 2,
+    textAlign: 'left',
+    '& .MuiTab-iconWrapper': {
+      marginBottom: 0,
+    },
+  },
   tabBtn: {
     alignSelf: 'center',
+  },
+  mobileTabBtn: {
+    alignSelf: 'stretch',
+    width: '100%',
+    minHeight: 56,
+    justifyContent: 'flex-start',
+    gap: 2,
+    px: 2,
+    borderRadius: 0,
+    textAlign: 'left',
+  },
+  mobileLabel: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  mobilePageActive: {
+    border: 3,
+    borderColor: 'text.primary',
+    bgcolor: 'grey.600',
   },
   navBtn: {
     my: 0.5,
@@ -81,13 +127,30 @@ const nonSx = {
 }
 
 //Wrappers stop Tabs from passing props that cannot be read and cause errors
-const ButtonInTabs = ({ icon, color, disabled, onClick, sx = [] }) => (
+const ButtonInTabs = ({
+  icon,
+  color,
+  disabled,
+  onClick,
+  sx = [],
+  label,
+  mobileExpanded,
+}) => (
   <IconButton
     size="large"
-    sx={[styles.tabBtn, ...forceArray(sx)]}
+    sx={[
+      styles.tabBtn,
+      ...forceArray(sx),
+      mobileExpanded && styles.mobileTabBtn,
+    ]}
     {...{ onClick, disabled }}
   >
     <FetchedIcon size={35} color={color} iconName={icon} />
+    {mobileExpanded && (
+      <Box component="span" sx={styles.mobileLabel}>
+        {label}
+      </Box>
+    )}
   </IconButton>
 )
 
@@ -100,19 +163,43 @@ const getAppBarItem = ({
   sync,
   loading,
   dispatch,
+  onMobileItemSelected,
+  mobileExpanded,
+  pages,
+  panesData,
 }) => {
   const color = R.prop('color', obj)
   const type = R.prop('type', obj)
   const icon = R.prop('icon', obj)
   const variant = R.prop('variant', obj)
   const path = ['pages', 'currentPage']
+  const label =
+    type === 'pane' || key === paneId.SESSION || key === paneId.APP_SETTINGS
+      ? R.propOr(key, 'name', panesData?.[key])
+      : type === 'page'
+        ? R.propOr(key, 'name', pages?.data?.[key])
+        : R.propOr(key, 'name', obj)
+
+  const onPageClick = () => {
+    dispatch(
+      mutateLocal({
+        path,
+        value: key,
+        sync: !includesPath(R.values(sync), path),
+      })
+    )
+    if (!pin && key !== currentPage) changePane()
+    onMobileItemSelected?.()
+  }
 
   return key === paneId.SESSION || key === paneId.APP_SETTINGS ? (
     <Tab
-      sx={styles.tab}
+      sx={[styles.tab, mobileExpanded && styles.mobileTab]}
       key={key}
       value={key}
       disabled={key === paneId.SESSION ? false : loading}
+      label={mobileExpanded ? label : undefined}
+      iconPosition={mobileExpanded ? 'start' : 'top'}
       icon={
         <FetchedIcon
           className={nonSx.navIcon}
@@ -121,13 +208,17 @@ const getAppBarItem = ({
           iconName={icon}
         />
       }
-      onClick={() => changePane(key)}
+      onClick={() => {
+        changePane(key)
+        onMobileItemSelected?.()
+      }}
     />
   ) : type === 'pane' ? (
     variant === 'modal' ? (
       <ButtonInTabs
         key={key}
-        {...{ icon, color }}
+        {...{ icon, color, mobileExpanded }}
+        label={label}
         disabled={loading}
         onClick={() => {
           dispatch(
@@ -141,15 +232,18 @@ const getAppBarItem = ({
               ]),
             })
           )
+          onMobileItemSelected?.()
         }}
       />
     ) : (
       // default panes to wall
       <Tab
-        sx={styles.tab}
+        sx={[styles.tab, mobileExpanded && styles.mobileTab]}
         key={key}
         value={key}
         disabled={loading}
+        label={mobileExpanded ? label : undefined}
+        iconPosition={mobileExpanded ? 'start' : 'top'}
         icon={
           <FetchedIcon
             className={nonSx.navIcon}
@@ -158,13 +252,17 @@ const getAppBarItem = ({
             iconName={icon}
           />
         }
-        onClick={() => changePane(key)}
+        onClick={() => {
+          changePane(key)
+          onMobileItemSelected?.()
+        }}
       />
     )
   ) : type === 'button' ? (
     <ButtonInTabs
       key={key}
-      {...{ icon, color }}
+      {...{ icon, color, mobileExpanded }}
+      label={label}
       disabled={loading}
       onClick={() => {
         dispatch(
@@ -179,42 +277,66 @@ const getAppBarItem = ({
             },
           })
         )
+        onMobileItemSelected?.()
       }}
     />
   ) : type === 'page' ? (
-    <ButtonInTabs
-      key={key}
-      {...{ icon, color }}
-      disabled={loading}
-      sx={[
-        styles.navBtn,
-        R.equals(currentPage, key) ? styles.navBtnActive : {},
-      ]}
-      onClick={() => {
-        dispatch(
-          mutateLocal({
-            path,
-            value: key,
-            sync: !includesPath(R.values(sync), path),
-          })
-        )
-        // Automatically close an unpinned pane when switching
-        // to a different page
-        if (!pin && key !== currentPage) changePane()
-      }}
-    />
+    mobileExpanded ? (
+      <Tab
+        sx={[
+          styles.tab,
+          styles.mobileTab,
+          R.equals(currentPage, key) && styles.mobilePageActive,
+        ]}
+        key={key}
+        value={key}
+        disabled={loading}
+        label={label}
+        iconPosition="start"
+        icon={
+          <FetchedIcon
+            className={nonSx.navIcon}
+            size={25}
+            color={color}
+            iconName={icon}
+          />
+        }
+        onClick={onPageClick}
+      />
+    ) : (
+      <ButtonInTabs
+        key={key}
+        {...{ icon, color }}
+        disabled={loading}
+        sx={[
+          styles.navBtn,
+          R.equals(currentPage, key) ? styles.navBtnActive : {},
+        ]}
+        onClick={onPageClick}
+      />
+    )
   ) : (
     []
   )
 }
 
-const AppBar = ({ appBar, open, pin, side, source }) => {
+const AppBar = ({
+  appBar,
+  open,
+  pin,
+  side,
+  source,
+  mobileExpanded = false,
+  onMobileItemSelected,
+}) => {
   const dispatch = useDispatch()
   const currentPage = useSelector(selectCurrentPage)
   const sessionLoading = useSelector(selectSessionLoading)
   const dataLoading = useSelector(selectDataLoading)
   const ignoreLoading = useSelector(selectIgnoreLoading)
   const sync = useSelector(selectSync)
+  const pages = useSelector(selectPages)
+  const panesData = useSelector(selectPanesData)
 
   const waitTimeout = useRef(0)
   const [loading, setLoading] = useState(false)
@@ -277,6 +399,10 @@ const AppBar = ({ appBar, open, pin, side, source }) => {
         sync,
         loading,
         dispatch,
+        onMobileItemSelected,
+        mobileExpanded,
+        pages,
+        panesData,
       })
     ),
     R.values
@@ -286,12 +412,17 @@ const AppBar = ({ appBar, open, pin, side, source }) => {
   const upperKey = `upper${capitalizedSide}`
   return (
     <Box
-      sx={[side === 'right' ? styles.rightRoot : styles.leftRoot, styles.root]}
+      sx={[
+        side === 'right' ? styles.rightRoot : styles.leftRoot,
+        styles.root,
+        mobileExpanded && styles.mobileExpandedRoot,
+      ]}
     >
       <Tabs
         sx={[
           styles.navSection,
           { flexGrow: 1 },
+          mobileExpanded && styles.mobileNavSection,
           side === 'right' && {
             '.MuiTabs-indicator': {
               left: 0,
@@ -312,7 +443,7 @@ const AppBar = ({ appBar, open, pin, side, source }) => {
         <Divider sx={styles.divider} />
       )}
       <Tabs
-        sx={styles.navSection}
+        sx={[styles.navSection, mobileExpanded && styles.mobileNavSection]}
         value={getValue(lowerKey)}
         orientation="vertical"
         variant="fullWidth"
