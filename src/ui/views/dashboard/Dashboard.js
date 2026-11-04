@@ -554,10 +554,20 @@ const Dashboard = () => {
     handleCloseModal: handleCloseChartTools,
   } = useIndexedModal()
 
-  const gridLayout = useMemo(
-    () => translateLayoutToGrid(pageLayout),
-    [pageLayout, translateLayoutToGrid]
-  )
+  const gridLayout = useMemo(() => {
+    const layout = translateLayoutToGrid(pageLayout)
+    if (!isMobile) return layout
+
+    return layout
+      .filter((gridItem) => gridItem.i !== 'null')
+      .map((gridItem, index) => ({
+        ...gridItem,
+        x: 0,
+        y: index,
+        w: 1,
+        h: 1,
+      }))
+  }, [isMobile, pageLayout, translateLayoutToGrid])
 
   // Per-item grid props (position, static, drag/resize flags) are passed through
   // the `layout` prop rather than `data-grid`: `react-grid-layout/legacy` ignores
@@ -576,7 +586,7 @@ const Dashboard = () => {
         : {
             x: 0,
             y: 0,
-            w: lineLength,
+            w: gridColumns,
             h: lineLength,
             static: true,
           }
@@ -587,14 +597,11 @@ const Dashboard = () => {
         layoutItem: {
           ...itemGrid,
           i: key,
-          isDraggable: chartObj != null && editLayoutMode,
-          isResizable: chartObj != null && editLayoutMode,
-          resizeHandles: findResizeHandles(
-            chartObj,
-            gridItem,
-            index,
-            gridLayout
-          ),
+          isDraggable: chartObj != null && editLayoutMode && !isMobile,
+          isResizable: chartObj != null && editLayoutMode && !isMobile,
+          resizeHandles: isMobile
+            ? []
+            : findResizeHandles(chartObj, gridItem, index, gridLayout),
         },
       }
     })
@@ -630,9 +637,9 @@ const Dashboard = () => {
           styles.root,
           R.isNotNil(maximizedChart) && { p: 0 },
           { p: 0 },
-          leftBar && rightBar
+          !isMobile && leftBar && rightBar
             ? { width: `calc(100vw - ${2 * APP_BAR_WIDTH + 2}px)` }
-            : leftBar || rightBar
+            : !isMobile && (leftBar || rightBar)
               ? { width: `calc(100vw - ${APP_BAR_WIDTH + 1}px)` }
               : { width: '100%' },
         ]}
@@ -656,7 +663,11 @@ const Dashboard = () => {
                   {...{ width }}
                   margin={R.isNil(maximizedChart) ? [8, 8] : [0, 0]}
                   cols={gridColumns}
-                  maxRows={lineLength}
+                  maxRows={
+                    isMobile
+                      ? Math.max(gridLayout.length, lineLength)
+                      : lineLength
+                  }
                   layout={R.pluck('layoutItem', renderedItems)}
                   rowHeight={
                     (height -
