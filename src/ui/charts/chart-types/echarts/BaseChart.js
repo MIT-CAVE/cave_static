@@ -38,6 +38,8 @@ import {
   getDecimalScaleFactor,
   getDecimalScaleLabel,
   getYExtremes,
+  getTintedItemStyle,
+  CHART_FILL_ALPHA_HOVER,
   NumberFormat,
 } from '../../../../utils'
 
@@ -333,6 +335,8 @@ const EchartsPlot = ({
     (item) => findColoring(item, colors) ?? getChartItemColor(item)
   )(xLabels)
 
+  const isBar = chartType === 'bar'
+
   const series = hasSubObjects
     ? R.pipe(
         R.addIndex(R.map)((d, idx) =>
@@ -356,12 +360,23 @@ const EchartsPlot = ({
               dataArr[item.index] = item.value?.[0]
             }
           }
+          const seriesColor =
+            findColoring(headItem?.name, colors) ??
+            getChartItemColor(headItem?.name)
           return R.mergeRight(baseObject, {
             id: headItem?.id,
             name: headItem?.name,
-            color:
-              findColoring(headItem?.name, colors) ??
-              getChartItemColor(headItem?.name),
+            color: seriesColor,
+            ...(isBar && {
+              itemStyle: getTintedItemStyle(seriesColor),
+              emphasis: {
+                focus: 'series',
+                itemStyle: getTintedItemStyle(
+                  seriesColor,
+                  CHART_FILL_ALPHA_HOVER
+                ),
+              },
+            }),
             data: dataArr,
           })
         }),
@@ -374,7 +389,21 @@ const EchartsPlot = ({
             'data',
             R.pipe(
               R.unnest,
-              visualMap ? R.addIndex(R.map)((a, b) => [b, a]) : R.identity
+              visualMap ? R.addIndex(R.map)((a, b) => [b, a]) : R.identity,
+              // Only the fill supports style callbacks in ECharts, so the
+              // per-bar border color is set on each data item instead
+              isBar
+                ? R.addIndex(R.map)((value, idx) => ({
+                    value,
+                    itemStyle: getTintedItemStyle(color[idx]),
+                    emphasis: {
+                      itemStyle: getTintedItemStyle(
+                        color[idx],
+                        CHART_FILL_ALPHA_HOVER
+                      ),
+                    },
+                  }))
+                : R.identity
             )(yValues),
             baseObject
           ),

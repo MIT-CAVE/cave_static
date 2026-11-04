@@ -568,6 +568,21 @@ export const rgbStrToArray = (str) => str.match(/[.\d]+/g)
 
 export const getColorString = (rawColor) => colord(rawColor).toRgbString()
 
+// Translucent chart fills (bar, waterfall) keep a solid outline of the same
+// color. 0.7 matches ECharts' default area opacity.
+export const CHART_FILL_ALPHA = 0.7
+export const CHART_FILL_ALPHA_HOVER = 0.85
+
+export const tintColor = (color, alpha = CHART_FILL_ALPHA) =>
+  colord(color).alpha(alpha).toRgbString()
+
+// ECharts `itemStyle` for a translucent fill with a solid border of `color`
+export const getTintedItemStyle = (color, alpha) => ({
+  color: tintColor(color, alpha),
+  borderColor: color,
+  borderWidth: 1,
+})
+
 export const getContrastText = (bgColor) => {
   const background = colord(bgColor).rgba
   // luminance is calculated using the formula provided in WCAG 2.0 guidelines,
@@ -1101,7 +1116,12 @@ export const getYExtremes = (series) => {
     const sData = series[s]?.data
     if (Array.isArray(sData)) {
       for (let i = 0; i < sData.length; i++) {
-        const item = sData[i]
+        const rawItem = sData[i]
+        // Items may be wrapped as { value } to carry per-item styles
+        const item =
+          R.is(Object, rawItem) && !Array.isArray(rawItem)
+            ? rawItem.value
+            : rawItem
         const val = Array.isArray(item) ? item[1] : item
         if (typeof val === 'number' && !isNaN(val)) {
           if (val > yMax) yMax = val
