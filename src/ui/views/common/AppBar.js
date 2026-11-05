@@ -1,4 +1,11 @@
-import { Box, Divider, IconButton, Tab, Tabs } from '@mui/material'
+import {
+  Box,
+  Divider,
+  IconButton,
+  Tab,
+  Tabs,
+  useMediaQuery,
+} from '@mui/material'
 import * as R from 'ramda'
 import { memo, useCallback, useRef, useState, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
@@ -340,6 +347,7 @@ const AppBar = ({
 
   const waitTimeout = useRef(0)
   const [loading, setLoading] = useState(false)
+  const isMobile = useMediaQuery('(max-width: 768px)')
 
   useEffect(() => {
     // show for ignoreloading
@@ -429,7 +437,7 @@ const AppBar = ({
             },
           },
         ]}
-        value={getValue(upperKey)}
+        value={isMobile ? false : getValue(upperKey)}
         orientation="vertical"
         variant="fullWidth"
         aria-label="Upper App Bar"
@@ -444,7 +452,7 @@ const AppBar = ({
       )}
       <Tabs
         sx={[styles.navSection, mobileExpanded && styles.mobileNavSection]}
-        value={getValue(lowerKey)}
+        value={isMobile ? false : getValue(lowerKey)}
         orientation="vertical"
         variant="fullWidth"
         aria-label="Lower App Bar"
