@@ -4,6 +4,7 @@ import {
   IconButton,
   Tab,
   Tabs,
+  Typography,
   useMediaQuery,
 } from '@mui/material'
 import * as R from 'ramda'
@@ -106,9 +107,18 @@ const styles = {
     textAlign: 'left',
   },
   mobileLabel: {
+    display: 'flex',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    flex: 1,
+    minWidth: 0,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
+  },
+  mobileActionTypography: {
+    color: 'text.secondary',
+    fontFamily: 'Segoe UI',
   },
   mobilePageActive: {
     border: 3,
@@ -155,7 +165,9 @@ const ButtonInTabs = ({
     <FetchedIcon size={35} color={color} iconName={icon} />
     {mobileExpanded && (
       <Box component="span" sx={styles.mobileLabel}>
-        {label}
+        <Typography variant="button" sx={styles.mobileActionTypography}>
+          {label}
+        </Typography>
       </Box>
     )}
   </IconButton>
