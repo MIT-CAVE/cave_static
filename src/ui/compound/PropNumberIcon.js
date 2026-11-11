@@ -3,12 +3,14 @@ import PropTypes from 'prop-types'
 import { useSelector } from 'react-redux'
 
 import FetchedIcon from './FetchedIcon'
+import FormattedNumber from './FormattedNumber'
 import OverflowText from './OverflowText'
+import RichLabel from './RichLabel'
 
 import { selectNumberFormatPropsFn } from '../../data/selectors'
 import { PROP_MIN_WIDTH } from '../../utils/constants'
 
-import { NumberFormat, forceArray } from '../../utils'
+import { forceArray } from '../../utils'
 
 const styles = {
   root: {
@@ -73,7 +75,7 @@ const styles = {
 // }
 
 const PropNumberIcon = ({ prop, sx = [], ...props }) => {
-  const { name, value, icon, style } = prop
+  const { name, value, icon, style, richText } = prop
   const numberFormatProps = useSelector(selectNumberFormatPropsFn)(prop)
   const isMobile = useMediaQuery('(max-width: 768px)')
   return (
@@ -84,7 +86,9 @@ const PropNumberIcon = ({ prop, sx = [], ...props }) => {
     >
       <Grid container spacing={3} sx={{ flexDirection: 'column' }}>
         <Grid sx={styles.title}>
-          <OverflowText text={name} />
+          <OverflowText text={name}>
+            {richText === true && <RichLabel text={name} />}
+          </OverflowText>
         </Grid>
         <Grid container spacing={1} wrap="nowrap">
           {icon && (
@@ -96,7 +100,10 @@ const PropNumberIcon = ({ prop, sx = [], ...props }) => {
             <Typography
               sx={[styles.value, isMobile && { fontSize: '1.3rem', px: 1 }]}
             >
-              {NumberFormat.format(value, numberFormatProps)}
+              <FormattedNumber
+                {...{ value, richText }}
+                numberFormat={numberFormatProps}
+              />
             </Typography>
           )}
         </Grid>

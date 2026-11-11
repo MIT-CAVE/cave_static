@@ -4,8 +4,9 @@ import * as R from 'ramda'
 import { memo, useContext, useMemo } from 'react'
 
 import { NumberFormat } from '../../../../utils'
+import RichLabel from '../../../compound/RichLabel'
 import { FlexibleContainer } from '../echarts'
-import ChartContext from '../echarts/ChartContext'
+import ChartContext, { useValueDisplayName } from '../echarts/ChartContext'
 
 // Convert chart object to flat list of row arrays
 const flattenChartTree = (data) => {
@@ -53,9 +54,15 @@ const styles = {
 }
 
 const TableChart = ({ data, labelProps, numberFormat = {} }) => {
-  const { title: chartTitle } = useContext(ChartContext)
+  const {
+    title: chartTitle,
+    richTitle,
+    richText: titleRichText,
+  } = useContext(ChartContext)
+  const getDisplayName = useValueDisplayName()
   const rawList = useMemo(() => flattenChartTree(data), [data])
   const fields = useMemo(() => R.pluck('key')(labelProps), [labelProps])
+  const types = useMemo(() => R.pluck('type')(labelProps), [labelProps])
   const rows = useMemo(() => {
     const numFields = fields.length
     const result = new Array(rawList.length)
@@ -63,12 +70,13 @@ const TableChart = ({ data, labelProps, numberFormat = {} }) => {
       const rawRow = rawList[i]
       const rowObj = { id: i }
       for (let j = 0; j < numFields; j++) {
-        rowObj[fields[j]] = rawRow[j]
+        rowObj[fields[j]] =
+          types[j] === 'number' ? rawRow[j] : getDisplayName(rawRow[j])
       }
       result[i] = rowObj
     }
     return result
-  }, [fields, rawList])
+  }, [fields, types, rawList, getDisplayName])
 
   const multiNumberFormat = useMemo(
     () => R.pipe(R.values, R.propOr([], 0), R.is(Object))(numberFormat),
@@ -77,8 +85,13 @@ const TableChart = ({ data, labelProps, numberFormat = {} }) => {
 
   const columns = useMemo(
     () =>
-      labelProps.map(({ label, key: field, type }) => ({
+      labelProps.map(({ label, richLabel, key: field, type }) => ({
+        // The plain text is used for the tooltip, the column menu and the CSV
         headerName: label,
+        // `richLabel` is only set when some part of the header is rich text
+        ...(richLabel != null && {
+          renderHeader: () => <RichLabel text={richLabel} rich />,
+        }),
         type,
         field,
         minWidth: 150,
@@ -109,7 +122,10 @@ const TableChart = ({ data, labelProps, numberFormat = {} }) => {
       >
         {chartTitle && (
           <Typography align="center" noWrap sx={styles.title}>
-            {chartTitle}
+            <RichLabel
+              text={richTitle ?? chartTitle}
+              rich={titleRichText === true}
+            />
           </Typography>
         )}
         <FlexibleContainer>

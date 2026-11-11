@@ -2,6 +2,7 @@ import * as R from 'ramda'
 import { useMemo, useState } from 'react'
 
 import { FlexibleChart } from './BaseChart'
+import { useValueDisplayName } from './ChartContext'
 
 import {
   CHART_FILL_ALPHA_HOVER,
@@ -9,6 +10,7 @@ import {
   getChartItemColor,
   getTintedItemStyle,
 } from '../../../../utils'
+import { markup, safeHtml } from '../../../../utils/html'
 
 const calculateAxesBounds = (leftData, rightData, syncAxes) => {
   const leftDataMin = Math.min(...R.filter(R.is(Number), leftData))
@@ -49,6 +51,7 @@ const MixedChart = ({
   rightVariant,
   colors,
 }) => {
+  const getDisplayName = useValueDisplayName()
   const [syncAxes, setSyncAxes] = useState(true)
   const hasSubgroups = Boolean(data && data[0] && 'children' in data[0])
   const xLabels = data ? R.pluck('name', data) : []
@@ -269,6 +272,17 @@ const MixedChart = ({
       createYAxis(rightLabel, -90, calcData.rightMin, calcData.rightMax),
     ],
     series: calcData.series,
+    tooltip: {
+      formatter: (params) =>
+        markup`<div style="margin-bottom: 3px"><strong>${getDisplayName(params[0].name)}</strong></div>
+          ${params.map(
+            ({ marker, seriesName, value }) =>
+              markup`<div style="display: flex">
+                  <div style="flex: 1 1 auto; margin-right: 32px">${safeHtml(marker)} ${getDisplayName(seriesName)}</div>
+                  <div><strong>${value}</strong></div>
+                </div>`
+          )}`.toString(),
+    },
   }
   return (
     <FlexibleChart

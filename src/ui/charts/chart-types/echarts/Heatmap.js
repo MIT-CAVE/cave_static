@@ -1,10 +1,13 @@
 import * as R from 'ramda'
 
 import { FlexibleChart } from './BaseChart'
+import { useValueDisplayName } from './ChartContext'
 
 import { NumberFormat, findSubgroupLabels } from '../../../../utils'
+import { markup, safeHtml } from '../../../../utils/html'
 
 const Heatmap = ({ data, xAxisTitle, yAxisTitle, numberFormat = {} }) => {
+  const getDisplayName = useValueDisplayName()
   if (R.isNil(data) || R.isEmpty(data)) return []
 
   const xLabels = R.pluck('name', data)
@@ -102,8 +105,10 @@ const Heatmap = ({ data, xAxisTitle, yAxisTitle, numberFormat = {} }) => {
       },
     },
     tooltip: {
-      valueFormatter: (value) =>
-        NumberFormat.format(value, resolvedNumberFormat),
+      // Each cell is an item, as the formatter reads the data of a single cell
+      trigger: 'item',
+      formatter: ({ marker, data: [x, y, value] }) =>
+        markup`${safeHtml(marker)} ${getDisplayName(xLabels[x])}, ${getDisplayName(subGroupLabels[y])}: <strong>${NumberFormat.format(value, resolvedNumberFormat)}</strong>`.toString(),
     },
   }
 
