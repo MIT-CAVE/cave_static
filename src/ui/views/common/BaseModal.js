@@ -6,7 +6,10 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import { useEffect, useRef } from 'react'
-import { MdChevronLeft } from 'react-icons/md'
+import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
+import { useSelector } from 'react-redux'
+
+import { selectMirrorMode } from '../../../data/selectors'
 
 const styles = {
   root: {
@@ -45,11 +48,15 @@ const styles = {
     width: '100%',
     height: '100%',
     boxSizing: 'border-box',
-    maxWidth: 'none',
+    maxWidth: '100vw',
+    minWidth: 0,
     maxHeight: 'none',
     border: 0,
     borderRadius: 0,
     p: 2,
+    overflowX: 'auto',
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
   },
   header: {
     display: 'flex',
@@ -64,9 +71,13 @@ const styles = {
     pt: 1,
     px: 6,
   },
-  backButton: {
+  backButtonLeft: {
     position: 'absolute',
     left: 20,
+  },
+  backButtonRight: {
+    position: 'absolute',
+    right: 20,
   },
   headerExtra: {
     display: 'flex',
@@ -90,6 +101,7 @@ const BaseModal = ({
     root: { sx: sxRoot, ...rootProps } = {},
     paper: { sx: sxPaper, ...paperProps } = {},
   } = slotProps
+  const mirrorMode = useSelector(selectMirrorMode)
   const isMobile = useMediaQuery('(max-width: 768px)')
   const paperRef = useRef(null)
   // By the time `onClose` fires for a backdrop click, native blur has already
@@ -137,7 +149,7 @@ const BaseModal = ({
     >
       <Box
         ref={paperRef}
-        sx={[styles.paper, isMobile && styles.mobilePaper, sxPaper]}
+        sx={[styles.paper, sxPaper, isMobile && styles.mobilePaper]}
         {...paperProps}
         onClick={(event) => {
           event.stopPropagation()
@@ -147,10 +159,10 @@ const BaseModal = ({
           {isMobile && (
             <IconButton
               aria-label="Back to previous view"
-              sx={styles.backButton}
+              sx={mirrorMode ? styles.backButtonRight : styles.backButtonLeft}
               onClick={() => handleClose(null, 'backButton')}
             >
-              <MdChevronLeft />
+              {mirrorMode ? <MdChevronRight /> : <MdChevronLeft />}
             </IconButton>
           )}
           <Typography component="span" variant="h5">

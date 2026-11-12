@@ -554,7 +554,7 @@ const Dashboard = ({ setIsChartModalOpen }) => {
     handleCloseModal: handleCloseChartTools,
   } = useIndexedModal()
 
-  const isChartModalOpen = 
+  const isChartModalOpen =
     colorChangeIndex !== null ||
     filterIndex !== null ||
     chartToolsIndex !== null

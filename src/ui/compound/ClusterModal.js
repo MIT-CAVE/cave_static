@@ -16,7 +16,7 @@ import TableRow from '@mui/material/TableRow'
 import PropTypes from 'prop-types'
 import * as R from 'ramda'
 import { useState } from 'react'
-import { MdChevronLeft } from 'react-icons/md'
+import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
 import { useDispatch, useSelector } from 'react-redux'
 
 import RichLabel from './RichLabel'
@@ -27,6 +27,7 @@ import {
   selectMergedNodes,
   selectNodeClustersAtZoomFunc,
   selectSync,
+  selectMirrorMode,
 } from '../../data/selectors'
 import { useRichText } from '../../utils/hooks'
 import { resolveRichText } from '../../utils/richText'
@@ -62,6 +63,12 @@ const styles = {
     display: 'flex',
     flexDirection: 'column',
     boxSizing: 'border-box',
+    minWidth: 0,
+    maxWidth: '100vw',
+    maxHeight: '100vh',
+    overflowX: 'auto',
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
   },
   header: {
     display: 'flex',
@@ -74,9 +81,13 @@ const styles = {
     justifyContent: 'center',
     px: 6,
   },
-  backButton: {
+  backButtonLeft: {
     position: 'absolute',
     left: 20,
+  },
+  backButtonRight: {
+    position: 'absolute',
+    right: 20,
   },
   title: {
     p: 0.5,
@@ -97,6 +108,7 @@ const ClusterModal = ({
 }) => {
   const isMobile = useMediaQuery('(max-width: 768px)')
   const sync = useSelector(selectSync)
+  const mirrorMode = useSelector(selectMirrorMode)
   const dispatch = useDispatch()
   const handleClose = () => {
     dispatch(
@@ -178,8 +190,17 @@ const ClusterModal = ({
     }
 
     return (
-      <Paper sx={{ width: '100%', overflow: 'hidden' }}>
-        <TableContainer sx={{ maxHeight: 440 }}>
+      <Paper sx={{ width: '100%', minWidth: 0, overflow: 'hidden' }}>
+        <TableContainer
+          sx={[
+            { maxHeight: 440 },
+            isMobile && {
+              maxWidth: '100%',
+              overflowX: 'auto',
+              overflowY: 'auto',
+            },
+          ]}
+        >
           <Table stickyHeader aria-label="sticky table">
             <TableHead>
               <TableRow>
@@ -281,10 +302,10 @@ const ClusterModal = ({
           {isMobile && (
             <IconButton
               aria-label="Back to previous view"
-              sx={styles.backButton}
+              sx={mirrorMode ? styles.backButtonRight : styles.backButtonLeft}
               onClick={onBack ?? handleClose}
             >
-              <MdChevronLeft />
+              {mirrorMode ? <MdChevronRight /> : <MdChevronLeft />}
             </IconButton>
           )}
           <Typography sx={styles.title} variant="h5">
@@ -301,8 +322,11 @@ const ClusterModal = ({
             isMobile && {
               flex: 1,
               minHeight: 0,
+              minWidth: 0,
               maxHeight: 'none',
               maxWidth: '100%',
+              overflowX: 'auto',
+              overflowY: 'auto',
             },
           ]}
         >

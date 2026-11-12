@@ -1,7 +1,7 @@
 import { Box, Modal, IconButton, useMediaQuery } from '@mui/material'
 import * as R from 'ramda'
 import { useEffect, useRef } from 'react'
-import { MdChevronLeft } from 'react-icons/md'
+import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
 import { useDispatch, useSelector } from 'react-redux'
 
 import { renderPropsLayout } from './renderLayout'
@@ -18,6 +18,7 @@ import {
   selectLocalizedNodeTypes,
   selectLocalizedGeoTypes,
   selectRichTextDefault,
+  selectMirrorMode,
 } from '../../../data/selectors'
 import { APP_BAR_WIDTH } from '../../../utils/constants'
 import { layoutType } from '../../../utils/enums'
@@ -64,13 +65,16 @@ const styles = {
     width: '100%',
     height: '100%',
     boxSizing: 'border-box',
-    maxWidth: 'none',
+    minWidth: 0,
+    maxWidth: '100vw',
     maxHeight: 'none',
     border: 0,
     borderRadius: 0,
     p: 2,
     pb: 2,
-    overflow: 'auto',
+    overflowX: 'auto',
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
   },
   header: {
     display: 'flex',
@@ -88,9 +92,13 @@ const styles = {
     p: 1,
     px: 6,
   },
-  backButton: {
+  backButtonLeft: {
     position: 'absolute',
     left: 20,
+  },
+  backButtonRight: {
+    position: 'absolute',
+    right: 20,
   },
 }
 
@@ -117,6 +125,7 @@ const useHadFocusedInputOnMouseDown = (paperRef) => {
 
 const GeneralModal = ({ title, richText, children, onBack }) => {
   const sync = useSelector(selectSync)
+  const mirrorMode = useSelector(selectMirrorMode)
   const dispatch = useDispatch()
   const paperRef = useRef(null)
   const hadFocusedInputRef = useHadFocusedInputOnMouseDown(paperRef)
@@ -154,10 +163,10 @@ const GeneralModal = ({ title, richText, children, onBack }) => {
           {isMobile && (
             <IconButton
               aria-label="Back to previous view"
-              sx={styles.backButton}
+              sx={mirrorMode ? styles.backButtonRight : styles.backButtonLeft}
               onClick={onBack}
             >
-              <MdChevronLeft />
+              {mirrorMode ? <MdChevronRight /> : <MdChevronLeft />}
             </IconButton>
           )}
           <RichLabel text={title} rich={richText === true} />

@@ -12,7 +12,12 @@ import {
 } from '@mui/material'
 import * as R from 'ramda'
 import { useCallback, useContext, useMemo } from 'react'
-import { MdGpsFixed, MdMap, MdChevronLeft } from 'react-icons/md'
+import {
+  MdGpsFixed,
+  MdMap,
+  MdChevronLeft,
+  MdChevronRight,
+} from 'react-icons/md'
 import { PiPerspective } from 'react-icons/pi'
 import { useSelector, useDispatch } from 'react-redux'
 
@@ -25,6 +30,7 @@ import {
   selectMapStyleOptions,
   selectMapProjectionOptionsFunc,
   selectMapRichText,
+  selectMirrorMode,
 } from '../../../data/selectors'
 import { useMutateStateWithSync, useRichText } from '../../../utils/hooks'
 
@@ -79,13 +85,16 @@ const styles = {
     inset: 0,
     width: '100%',
     height: '100%',
-    maxWidth: 'none',
+    boxSizing: 'border-box',
+    minWidth: 0,
+    maxWidth: '100vw',
     maxHeight: 'none',
     border: 0,
     borderRadius: 0,
-    boxSizing: 'border-box',
     p: 2,
-    overflow: 'auto',
+    overflowX: 'auto',
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
   },
   flexSpaceBetween: {
     position: 'relative',
@@ -94,9 +103,13 @@ const styles = {
     justifyContent: 'space-between',
     minHeight: 56,
   },
-  backButton: {
+  backButtonLeft: {
     position: 'absolute',
     left: 20,
+  },
+  backButtonRight: {
+    position: 'absolute',
+    right: 20,
   },
   mobileTitle: {
     flexGrow: 1,
@@ -114,6 +127,7 @@ const ListModal = ({
   onSelect,
 }) => {
   const isMobile = useMediaQuery('(max-width: 768px)')
+  const mirrorMode = useSelector(selectMirrorMode)
 
   return (
     <Modal
@@ -129,10 +143,10 @@ const ListModal = ({
           {isMobile && (
             <IconButton
               aria-label="Back to map"
-              sx={styles.backButton}
+              sx={mirrorMode ? styles.backButtonRight : styles.backButtonLeft}
               onClick={onClose}
             >
-              <MdChevronLeft />
+              {mirrorMode ? <MdChevronRight /> : <MdChevronLeft />}
             </IconButton>
           )}
           <Typography
