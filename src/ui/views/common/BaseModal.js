@@ -1,5 +1,12 @@
-import { Box, Modal, Typography } from '@mui/material'
+import {
+  Box,
+  IconButton,
+  Modal,
+  Typography,
+  useMediaQuery,
+} from '@mui/material'
 import { useEffect, useRef } from 'react'
+import { MdChevronLeft } from 'react-icons/md'
 
 const styles = {
   root: {
@@ -8,6 +15,12 @@ const styles = {
     justifyContent: 'center',
     mx: 'auto',
     p: 1,
+  },
+  mobileRoot: {
+    position: 'fixed',
+    inset: 0,
+    p: 0,
+    alignItems: 'stretch',
   },
   paper: {
     display: 'flex',
@@ -26,11 +39,34 @@ const styles = {
     boxShadow: 5,
     overflow: 'hidden',
   },
+  mobilePaper: {
+    position: 'absolute',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    boxSizing: 'border-box',
+    maxWidth: 'none',
+    maxHeight: 'none',
+    border: 0,
+    borderRadius: 0,
+    p: 2,
+  },
   header: {
     display: 'flex',
     justifyContent: 'center',
     mb: 1,
     pt: 2,
+  },
+  mobileHeader: {
+    minHeight: 56,
+    flexShrink: 0,
+    alignItems: 'center',
+    pt: 1,
+    px: 6,
+  },
+  backButton: {
+    position: 'absolute',
+    left: 20,
   },
   headerExtra: {
     display: 'flex',
@@ -54,6 +90,7 @@ const BaseModal = ({
     root: { sx: sxRoot, ...rootProps } = {},
     paper: { sx: sxPaper, ...paperProps } = {},
   } = slotProps
+  const isMobile = useMediaQuery('(max-width: 768px)')
   const paperRef = useRef(null)
   // By the time `onClose` fires for a backdrop click, native blur has already
   // moved focus off any input, so sample the focus state at mousedown instead.
@@ -84,7 +121,7 @@ const BaseModal = ({
 
   return (
     <Modal
-      sx={[styles.root, sxRoot]}
+      sx={[styles.root, isMobile && styles.mobileRoot, sxRoot]}
       // `disablePortal` keeps this modal inside App.js's `workspace` box
       // instead of `document.body`, so its `position: fixed` root resolves
       // against `workspace` (which `contain: layout` makes a containing
@@ -92,7 +129,7 @@ const BaseModal = ({
       // what confines it below DockBar instead of under it. The other two
       // flags pair with `disablePortal` for focus handling, matching
       // `GeneralModal`/`ClusterModal`.
-      disablePortal
+      disablePortal={!isMobile}
       disableEnforceFocus
       disableAutoFocus
       {...{ open, ...rootProps }}
@@ -100,15 +137,26 @@ const BaseModal = ({
     >
       <Box
         ref={paperRef}
-        sx={[styles.paper, sxPaper]}
+        sx={[styles.paper, isMobile && styles.mobilePaper, sxPaper]}
         {...paperProps}
         onClick={(event) => {
           event.stopPropagation()
         }}
       >
-        <Typography sx={styles.header} component="span" variant="h5">
-          {label}
-        </Typography>
+        <Box sx={[styles.header, isMobile && styles.mobileHeader]}>
+          {isMobile && (
+            <IconButton
+              aria-label="Back to previous view"
+              sx={styles.backButton}
+              onClick={() => handleClose(null, 'backButton')}
+            >
+              <MdChevronLeft />
+            </IconButton>
+          )}
+          <Typography component="span" variant="h5">
+            {label}
+          </Typography>
+        </Box>
         {labelExtra && (
           <Typography sx={styles.headerExtra} component="span" color="primary">
             {labelExtra}

@@ -184,6 +184,7 @@ const getAppBarItem = ({
   dispatch,
   onMobileItemSelected,
   mobileExpanded,
+  side,
   pages,
   panesData,
 }) => {
@@ -243,7 +244,11 @@ const getAppBarItem = ({
           dispatch(
             mutateLocal({
               path: ['panes', 'paneState', 'center'],
-              value: { open: key, type: 'pane' },
+              value: {
+                open: key,
+                type: 'pane',
+                returnToAppBarSide: mobileExpanded ? side : null,
+              },
               sync: !includesPath(R.values(sync), [
                 'panes',
                 'paneState',
@@ -421,6 +426,7 @@ const AppBar = ({
         dispatch,
         onMobileItemSelected,
         mobileExpanded,
+        side,
         pages,
         panesData,
       })

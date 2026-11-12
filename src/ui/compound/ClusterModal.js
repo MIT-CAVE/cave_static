@@ -1,4 +1,10 @@
-import { Box, Modal, Typography } from '@mui/material'
+import {
+  Box,
+  IconButton,
+  Modal,
+  Typography,
+  useMediaQuery,
+} from '@mui/material'
 import Paper from '@mui/material/Paper'
 import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
@@ -10,6 +16,7 @@ import TableRow from '@mui/material/TableRow'
 import PropTypes from 'prop-types'
 import * as R from 'ramda'
 import { useState } from 'react'
+import { MdChevronLeft } from 'react-icons/md'
 import { useDispatch, useSelector } from 'react-redux'
 
 import RichLabel from './RichLabel'
@@ -41,9 +48,35 @@ const styles = {
     boxShadow: 24,
     p: 3,
   },
+  mobileModal: {
+    position: 'fixed',
+    inset: 0,
+    top: 0,
+    left: 0,
+    transform: 'none',
+    width: '100%',
+    height: '100%',
+    border: 0,
+    borderRadius: 0,
+    p: 2,
+    display: 'flex',
+    flexDirection: 'column',
+    boxSizing: 'border-box',
+  },
   header: {
     display: 'flex',
     justifyContent: 'space-between',
+  },
+  mobileHeader: {
+    minHeight: 56,
+    alignItems: 'center',
+    flexShrink: 0,
+    justifyContent: 'center',
+    px: 6,
+  },
+  backButton: {
+    position: 'absolute',
+    left: 20,
   },
   title: {
     p: 0.5,
@@ -54,9 +87,26 @@ const styles = {
 
 // `title` is the id of the feature type of the cluster, which is used to find it.
 // The title of the modal shows the `name` of the type instead, when it has one.
-const ClusterModal = ({ title, cluster_id, mapId, ...props }) => {
+const ClusterModal = ({
+  title,
+  cluster_id,
+  mapId,
+  onBack,
+  parentModal,
+  ...props
+}) => {
+  const isMobile = useMediaQuery('(max-width: 768px)')
   const sync = useSelector(selectSync)
   const dispatch = useDispatch()
+  const handleClose = () => {
+    dispatch(
+      mutateLocal({
+        path: ['panes', 'paneState', 'center'],
+        value: {},
+        sync: !includesPath(R.values(sync), ['panes', 'paneState', 'center']),
+      })
+    )
+  }
 
   const groupedNodesAtZoom = useSelector(selectNodeClustersAtZoomFunc)
   const targetCluster = R.find(
@@ -168,6 +218,7 @@ const ClusterModal = ({ title, cluster_id, mapId, ...props }) => {
                                   node[0],
                                 ]),
                                 mapId,
+                                previousModal: parentModal,
                               },
                               type: 'feature',
                             },
@@ -218,27 +269,24 @@ const ClusterModal = ({ title, cluster_id, mapId, ...props }) => {
 
   return (
     <Modal
-      disablePortal
+      disablePortal={!isMobile}
       disableEnforceFocus
       disableAutoFocus
       open
-      onClose={() => {
-        dispatch(
-          mutateLocal({
-            path: ['panes', 'paneState', 'center'],
-            value: {},
-            sync: !includesPath(R.values(sync), [
-              'panes',
-              'paneState',
-              'center',
-            ]),
-          })
-        )
-      }}
+      onClose={handleClose}
       {...props}
     >
-      <Box sx={styles.modal}>
-        <Box sx={styles.header}>
+      <Box sx={[styles.modal, isMobile && styles.mobileModal]}>
+        <Box sx={[styles.header, isMobile && styles.mobileHeader]}>
+          {isMobile && (
+            <IconButton
+              aria-label="Back to previous view"
+              sx={styles.backButton}
+              onClick={onBack ?? handleClose}
+            >
+              <MdChevronLeft />
+            </IconButton>
+          )}
           <Typography sx={styles.title} variant="h5">
             Grouped{' '}
             <RichLabel
@@ -247,7 +295,17 @@ const ClusterModal = ({ title, cluster_id, mapId, ...props }) => {
             />
           </Typography>
         </Box>
-        <Box sx={{ overflow: 'auto', maxHeight: '80vh', maxWidth: '90vw' }}>
+        <Box
+          sx={[
+            { overflow: 'auto', maxHeight: '80vh', maxWidth: '90vw' },
+            isMobile && {
+              flex: 1,
+              minHeight: 0,
+              maxHeight: 'none',
+              maxWidth: '100%',
+            },
+          ]}
+        >
           {StickyHeadTable(tableRows, tableColumns)}
         </Box>
       </Box>
@@ -258,6 +316,8 @@ ClusterModal.propTypes = {
   title: PropTypes.string,
   children: PropTypes.node,
   mapId: PropTypes.string,
+  onBack: PropTypes.func,
+  parentModal: PropTypes.object,
 }
 
 export default ClusterModal

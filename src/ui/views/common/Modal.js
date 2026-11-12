@@ -1,6 +1,7 @@
-import { Box, Modal } from '@mui/material'
+import { Box, Modal, IconButton, useMediaQuery } from '@mui/material'
 import * as R from 'ramda'
 import { useEffect, useRef } from 'react'
+import { MdChevronLeft } from 'react-icons/md'
 import { useDispatch, useSelector } from 'react-redux'
 
 import { renderPropsLayout } from './renderLayout'
@@ -36,6 +37,12 @@ const styles = {
     mr: 'auto',
     p: 1,
   },
+  mobileModal: {
+    position: 'fixed',
+    inset: 0,
+    p: 0,
+    alignItems: 'stretch',
+  },
   paper: {
     position: 'absolute',
     border: 1,
@@ -52,6 +59,19 @@ const styles = {
     mr: 'auto',
     pb: 4,
   },
+  mobilePaper: {
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    boxSizing: 'border-box',
+    maxWidth: 'none',
+    maxHeight: 'none',
+    border: 0,
+    borderRadius: 0,
+    p: 2,
+    pb: 2,
+    overflow: 'auto',
+  },
   header: {
     display: 'flex',
     justifyContent: 'center',
@@ -60,6 +80,17 @@ const styles = {
     fontSize: '25px',
     borderColor: 'text.secondary',
     borderBottom: '2px',
+  },
+  mobileHeader: {
+    minHeight: 56,
+    flexShrink: 0,
+    alignItems: 'center',
+    p: 1,
+    px: 6,
+  },
+  backButton: {
+    position: 'absolute',
+    left: 20,
   },
 }
 
@@ -84,16 +115,17 @@ const useHadFocusedInputOnMouseDown = (paperRef) => {
   return hadFocusedInputRef
 }
 
-const GeneralModal = ({ title, richText, children }) => {
+const GeneralModal = ({ title, richText, children, onBack }) => {
   const sync = useSelector(selectSync)
   const dispatch = useDispatch()
   const paperRef = useRef(null)
   const hadFocusedInputRef = useHadFocusedInputOnMouseDown(paperRef)
+  const isMobile = useMediaQuery('(max-width: 768px)')
 
   return (
     <Modal
-      sx={styles.modal}
-      disablePortal
+      sx={[styles.modal, isMobile && styles.mobileModal]}
+      disablePortal={!isMobile}
       disableEnforceFocus
       disableAutoFocus
       open
@@ -117,8 +149,17 @@ const GeneralModal = ({ title, richText, children }) => {
         )
       }}
     >
-      <Box ref={paperRef} sx={styles.paper}>
-        <Box sx={styles.header}>
+      <Box ref={paperRef} sx={[styles.paper, isMobile && styles.mobilePaper]}>
+        <Box sx={[styles.header, isMobile && styles.mobileHeader]}>
+          {isMobile && (
+            <IconButton
+              aria-label="Back to previous view"
+              sx={styles.backButton}
+              onClick={onBack}
+            >
+              <MdChevronLeft />
+            </IconButton>
+          )}
           <RichLabel text={title} rich={richText === true} />
         </Box>
         {children}
@@ -127,7 +168,7 @@ const GeneralModal = ({ title, richText, children }) => {
   )
 }
 
-const MapFeatureModal = () => {
+const MapFeatureModal = ({ onBack }) => {
   const open = useSelector(selectOpenModal)
   const currentTime = useSelector(selectCurrentTime)
   const arcData = useSelector(selectLocalizedArcTypes)
@@ -187,7 +228,13 @@ const MapFeatureModal = () => {
     )
   }
   return R.isNotNil(cluster_id) ? (
-    <ClusterModal title={type} cluster_id={cluster_id} mapId={mapId}>
+    <ClusterModal
+      title={type}
+      cluster_id={cluster_id}
+      mapId={mapId}
+      parentModal={open}
+      onBack={onBack}
+    >
       {renderPropsLayout({
         layout,
         items: props,
@@ -197,7 +244,7 @@ const MapFeatureModal = () => {
       })}
     </ClusterModal>
   ) : (
-    <GeneralModal title={type} richText={richText}>
+    <GeneralModal title={type} richText={richText} onBack={onBack}>
       {renderPropsLayout({
         layout,
         items: props,
@@ -209,7 +256,7 @@ const MapFeatureModal = () => {
   )
 }
 
-const PaneModal = () => {
+const PaneModal = ({ onBack }) => {
   const open = useSelector(selectOpenModal)
   const modal = useSelector(selectOpenModalData)
   const dispatch = useDispatch()
@@ -242,6 +289,7 @@ const PaneModal = () => {
     <GeneralModal
       title={name}
       richText={resolveRichText(richText, richTextDefault)}
+      onBack={onBack}
     >
       {renderPropsLayout({
         layout: modalLayout,
@@ -253,11 +301,33 @@ const PaneModal = () => {
   )
 }
 
-const AppModal = () => {
+const AppModal = ({ onBackToAppBar }) => {
   const open = useSelector(selectOpenModal)
   const fullModal = useSelector(selectModal)
+  const sync = useSelector(selectSync)
+  const dispatch = useDispatch()
   if (R.isEmpty(open)) return null
   const type = R.propOr('pane', 'type', fullModal)
-  return type === 'pane' ? <PaneModal /> : <MapFeatureModal />
+  const handleBack = () => {
+    const previousModal =
+      type === 'feature' ? R.prop('previousModal', open) : null
+    dispatch(
+      mutateLocal({
+        path: ['panes', 'paneState', 'center'],
+        value: R.isNotNil(previousModal)
+          ? { open: previousModal, type: 'feature' }
+          : {},
+        sync: !includesPath(R.values(sync), ['panes', 'paneState', 'center']),
+      })
+    )
+    if (type === 'pane' && R.isNotNil(fullModal.returnToAppBarSide)) {
+      onBackToAppBar?.(fullModal.returnToAppBarSide)
+    }
+  }
+  return type === 'pane' ? (
+    <PaneModal onBack={handleBack} />
+  ) : (
+    <MapFeatureModal onBack={handleBack} />
+  )
 }
 export { AppModal, GeneralModal }

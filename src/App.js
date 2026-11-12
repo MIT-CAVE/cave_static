@@ -224,7 +224,7 @@ const App = () => {
                     <Dashboard />
                   </Box>
                   <Panes onBackToAppBar={setMobileAppBarSide} />
-                  <AppModal />
+                  <AppModal onBackToAppBar={setMobileAppBarSide} />
                   <Draggables />
                 </Box>
               </ErrorBoundary>

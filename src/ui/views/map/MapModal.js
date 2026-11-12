@@ -7,10 +7,12 @@ import {
   ListItemText,
   Avatar,
   Box,
+  IconButton,
+  useMediaQuery,
 } from '@mui/material'
 import * as R from 'ramda'
 import { useCallback, useContext, useMemo } from 'react'
-import { MdGpsFixed, MdMap } from 'react-icons/md'
+import { MdGpsFixed, MdMap, MdChevronLeft } from 'react-icons/md'
 import { PiPerspective } from 'react-icons/pi'
 import { useSelector, useDispatch } from 'react-redux'
 
@@ -37,6 +39,12 @@ const styles = {
     p: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  mobileModal: {
+    position: 'fixed',
+    inset: 0,
+    p: 0,
+    alignItems: 'stretch',
   },
   paper: {
     border: 1,
@@ -66,9 +74,34 @@ const styles = {
     p: (theme) => theme.spacing(2, 2, 1),
     color: 'text.primary',
   },
+  mobileListPaper: {
+    position: 'absolute',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    maxWidth: 'none',
+    maxHeight: 'none',
+    border: 0,
+    borderRadius: 0,
+    boxSizing: 'border-box',
+    p: 2,
+    overflow: 'auto',
+  },
   flexSpaceBetween: {
+    position: 'relative',
     display: 'flex',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 56,
+  },
+  backButton: {
+    position: 'absolute',
+    left: 20,
+  },
+  mobileTitle: {
+    flexGrow: 1,
+    pl: 6,
+    textAlign: 'center',
   },
 }
 
@@ -79,38 +112,55 @@ const ListModal = ({
   defaultIcon: DefaultIcon,
   onClose,
   onSelect,
-}) => (
-  <Modal
-    open
-    disablePortal
-    disableAutoFocus
-    disableEnforceFocus
-    sx={styles.modal}
-    {...{ onClose }}
-  >
-    <Box sx={styles.listPaper}>
-      <Box sx={styles.flexSpaceBetween}>
-        <Typography id="viewports-pad-title" variant="h5" sx={styles.title}>
-          {title}
-        </Typography>
+}) => {
+  const isMobile = useMediaQuery('(max-width: 768px)')
+
+  return (
+    <Modal
+      open
+      disablePortal={!isMobile}
+      disableAutoFocus
+      disableEnforceFocus
+      sx={[styles.modal, isMobile && styles.mobileModal]}
+      {...{ onClose }}
+    >
+      <Box sx={[styles.listPaper, isMobile && styles.mobileListPaper]}>
+        <Box sx={styles.flexSpaceBetween}>
+          {isMobile && (
+            <IconButton
+              aria-label="Back to map"
+              sx={styles.backButton}
+              onClick={onClose}
+            >
+              <MdChevronLeft />
+            </IconButton>
+          )}
+          <Typography
+            id="viewports-pad-title"
+            variant="h5"
+            sx={[styles.title, isMobile && styles.mobileTitle]}
+          >
+            {title}
+          </Typography>
+        </Box>
+        <List>
+          {withIndex(options).map(({ id, name, icon }) => (
+            <ListItemButton key={id} onClick={() => onSelect(id)}>
+              <ListItemAvatar>
+                <Avatar>
+                  {icon ? <FetchedIcon iconName={icon} /> : <DefaultIcon />}
+                </Avatar>
+              </ListItemAvatar>
+              <ListItemText
+                primary={<RichLabel text={name} rich={richText === true} />}
+              />
+            </ListItemButton>
+          ))}
+        </List>
       </Box>
-      <List>
-        {withIndex(options).map(({ id, name, icon }) => (
-          <ListItemButton key={id} onClick={() => onSelect(id)}>
-            <ListItemAvatar>
-              <Avatar>
-                {icon ? <FetchedIcon iconName={icon} /> : <DefaultIcon />}
-              </Avatar>
-            </ListItemAvatar>
-            <ListItemText
-              primary={<RichLabel text={name} rich={richText === true} />}
-            />
-          </ListItemButton>
-        ))}
-      </List>
-    </Box>
-  </Modal>
-)
+    </Modal>
+  )
+}
 
 const MapModal = () => {
   const { mapId } = useContext(MapContext)
