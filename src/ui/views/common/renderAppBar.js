@@ -21,6 +21,7 @@ import {
   selectLeftOpenPanesData,
   selectLeftPinPane,
   selectMirrorMode,
+  selectOpenModal,
   selectRightAppBarData,
   selectRightAppBarDisplay,
   selectRightGroupedAppBar,
@@ -67,6 +68,7 @@ const LeftAppBar = memo(
     isAppBarOpenMobile,
     onOpenAppBarMobile,
     onCloseAppBarMobile,
+    isChartModalOpen,
   }) => {
     const leftBar = useSelector(selectLeftAppBarDisplay)
     const leftGroupedAppBar = useSelector(selectLeftGroupedAppBar)
@@ -74,6 +76,7 @@ const LeftAppBar = memo(
     const leftPin = useSelector(selectLeftPinPane)
     const rightGroupedAppBar = useSelector(selectRightGroupedAppBar)
     const mirrorMode = useSelector(selectMirrorMode)
+    const openModal = useSelector(selectOpenModal)
     const isMobile = useMediaQuery('(max-width: 768px)')
 
     return (
@@ -93,6 +96,8 @@ const LeftAppBar = memo(
           isMobile &&
           !leftOpen &&
           !isAppBarOpenMobile &&
+          R.isEmpty(openModal) &&
+          !isChartModalOpen &&
           onOpenAppBarMobile && (
             <IconButton
               aria-label="Open left app bar"
@@ -133,6 +138,7 @@ const RightAppBar = memo(
     isAppBarOpenMobile,
     onOpenAppBarMobile,
     onCloseAppBarMobile,
+    isChartModalOpen,
   }) => {
     const rightBar = useSelector(selectRightAppBarDisplay)
     const rightGroupedAppBar = useSelector(selectRightGroupedAppBar)
@@ -140,6 +146,7 @@ const RightAppBar = memo(
     const rightPin = useSelector(selectRightPinPane)
     const leftGroupedAppBar = useSelector(selectLeftGroupedAppBar)
     const mirrorMode = useSelector(selectMirrorMode)
+    const openModal = useSelector(selectOpenModal)
     const isMobile = useMediaQuery('(max-width: 768px)')
 
     return (
@@ -155,18 +162,23 @@ const RightAppBar = memo(
             onMobileItemSelected={isMobile ? onCloseAppBarMobile : undefined}
           />
         )}
-        {rightBar && isMobile && !isAppBarOpenMobile && onOpenAppBarMobile && (
-          <IconButton
-            aria-label="Open right app bar"
-            sx={[
-              styles.paneSlider,
-              { right: 0, borderRadius: '36px 0 0 36px' },
-            ]}
-            onClick={onOpenAppBarMobile}
-          >
-            <MdChevronLeft />
-          </IconButton>
-        )}
+        {rightBar &&
+          isMobile &&
+          !isAppBarOpenMobile &&
+          R.isEmpty(openModal) &&
+          !isChartModalOpen &&
+          onOpenAppBarMobile && (
+            <IconButton
+              aria-label="Open right app bar"
+              sx={[
+                styles.paneSlider,
+                { right: 0, borderRadius: '36px 0 0 36px' },
+              ]}
+              onClick={onOpenAppBarMobile}
+            >
+              <MdChevronLeft />
+            </IconButton>
+          )}
         {rightBar &&
           isMobile &&
           isRightAppBarOpenMobile &&
