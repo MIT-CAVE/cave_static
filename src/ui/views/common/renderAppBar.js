@@ -94,7 +94,7 @@ const LeftAppBar = memo(
         )}
         {leftBar &&
           isMobile &&
-          !leftOpen &&
+          R.isNil(leftOpen) &&
           !isAppBarOpenMobile &&
           R.isEmpty(openModal) &&
           !isChartModalOpen &&
@@ -164,6 +164,7 @@ const RightAppBar = memo(
         )}
         {rightBar &&
           isMobile &&
+          R.isNil(rightOpen) &&
           !isAppBarOpenMobile &&
           R.isEmpty(openModal) &&
           !isChartModalOpen &&
