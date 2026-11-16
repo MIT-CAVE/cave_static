@@ -73,8 +73,19 @@ const styles = {
     border: 'none',
     pointerEvents: '',
   },
-  backButton: {
-    fontSize: '30px',
+  paneSlider: {
+    position: 'fixed',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    zIndex: 1301,
+    width: 36,
+    height: 72,
+    bgcolor: '#fff',
+    color: '#333',
+    boxShadow: 2,
+    '&:hover': {
+      bgcolor: 'grey.200',
+    },
   },
 }
 
@@ -117,17 +128,11 @@ const PaneHeader = ({
   rightButton,
   pin,
   onPin,
-  onBack,
   side,
   sx = [],
   ...props
 }) => {
   const isMobile = useMediaQuery('(max-width: 768px)')
-  const backButton = (
-    <IconButton sx={styles.backButton} onClick={() => onBack?.(side)}>
-      {side === 'left' ? <MdChevronLeft /> : <MdChevronRight />}
-    </IconButton>
-  )
   const pinButton = (
     <IconButton
       sx={[
@@ -143,7 +148,6 @@ const PaneHeader = ({
   return (
     <Box sx={[styles.header, ...forceArray(sx)]} {...props}>
       {pin != null && side === 'right' && !isMobile && pinButton}
-      {side === 'left' && isMobile && backButton}
       <Box sx={styles.leftButton}>{leftButton}</Box>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Typography variant="h6">
@@ -152,7 +156,6 @@ const PaneHeader = ({
         <FetchedIcon {...{ iconName }} />
       </Stack>
       <Box sx={styles.rightButton}>{rightButton}</Box>
-      {side === 'right' && isMobile && backButton}
       {pin != null && side === 'left' && !isMobile && pinButton}
     </Box>
   )
@@ -173,7 +176,6 @@ PaneHeader.propTypes = {
   leftButton: PropTypes.node,
   pin: PropTypes.bool,
   onPin: PropTypes.func,
-  onBack: PropTypes.func,
 }
 
 const Pane = ({
@@ -208,6 +210,17 @@ const Pane = ({
           side,
         }}
       />
+      <IconButton
+        sx={[
+          styles.paneSlider,
+          side === 'left'
+            ? { right: 0, borderRadius: '36px 0 0 36px' }
+            : { left: 0, borderRadius: '0 36px 36px 0' },
+        ]}
+        onClick={() => onBack?.(side)}
+      >
+        {side === 'left' ? <MdChevronLeft /> : <MdChevronRight />}
+      </IconButton>
       <Box
         sx={[
           { minWidth: isMobile ? 0 : PANE_WIDTH, width },
