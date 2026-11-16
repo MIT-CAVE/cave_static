@@ -75,6 +75,7 @@ const LeftAppBar = memo(
     const leftOpen = useSelector(selectLeftOpenPane)
     const leftPin = useSelector(selectLeftPinPane)
     const rightGroupedAppBar = useSelector(selectRightGroupedAppBar)
+    const rightOpen = useSelector(selectRightOpenPane)
     const mirrorMode = useSelector(selectMirrorMode)
     const openModal = useSelector(selectOpenModal)
     const isMobile = useMediaQuery('(max-width: 768px)')
@@ -95,6 +96,7 @@ const LeftAppBar = memo(
         {leftBar &&
           isMobile &&
           R.isNil(leftOpen) &&
+          R.isNil(rightOpen) &&
           !isAppBarOpenMobile &&
           R.isEmpty(openModal) &&
           !isChartModalOpen &&
@@ -112,7 +114,7 @@ const LeftAppBar = memo(
           )}
         {leftBar &&
           isMobile &&
-          !leftOpen &&
+          R.isNil(leftOpen) &&
           isLeftAppBarOpenMobile &&
           onCloseAppBarMobile && (
             <IconButton
@@ -145,6 +147,7 @@ const RightAppBar = memo(
     const rightOpen = useSelector(selectRightOpenPane)
     const rightPin = useSelector(selectRightPinPane)
     const leftGroupedAppBar = useSelector(selectLeftGroupedAppBar)
+    const leftOpen = useSelector(selectLeftOpenPane)
     const mirrorMode = useSelector(selectMirrorMode)
     const openModal = useSelector(selectOpenModal)
     const isMobile = useMediaQuery('(max-width: 768px)')
@@ -165,6 +168,7 @@ const RightAppBar = memo(
         {rightBar &&
           isMobile &&
           R.isNil(rightOpen) &&
+          R.isNil(leftOpen) &&
           !isAppBarOpenMobile &&
           R.isEmpty(openModal) &&
           !isChartModalOpen &&
@@ -182,6 +186,7 @@ const RightAppBar = memo(
           )}
         {rightBar &&
           isMobile &&
+          R.isNil(rightOpen) &&
           isRightAppBarOpenMobile &&
           onCloseAppBarMobile && (
             <IconButton
