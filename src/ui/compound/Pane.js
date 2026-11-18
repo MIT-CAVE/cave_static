@@ -77,7 +77,7 @@ const styles = {
     position: 'fixed',
     top: '50%',
     transform: 'translateY(-50%)',
-    zIndex: 1301,
+    zIndex: 1302,
     width: 36,
     height: 72,
     bgcolor: '#fff',

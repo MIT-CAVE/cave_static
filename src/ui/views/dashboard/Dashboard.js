@@ -261,7 +261,7 @@ DashboardItem.propTypes = {
   onRemoveChart: PropTypes.func,
 }
 
-const Dashboard = ({ setIsChartModalOpen }) => {
+const Dashboard = () => {
   const [cursor, setCursor] = useState()
   // Bumped on every drag/resize move so grid items repaint at the pointer
   // position. `react-grid-layout` v2 draws the in-flight pixel position from a
@@ -553,15 +553,6 @@ const Dashboard = ({ setIsChartModalOpen }) => {
     handleOpenModal: handleOpenChartTools,
     handleCloseModal: handleCloseChartTools,
   } = useIndexedModal()
-
-  const isChartModalOpen =
-    colorChangeIndex !== null ||
-    filterIndex !== null ||
-    chartToolsIndex !== null
-
-  useEffect(() => {
-    setIsChartModalOpen(isChartModalOpen)
-  }, [isChartModalOpen, setIsChartModalOpen])
 
   const gridLayout = useMemo(() => {
     const layout = translateLayoutToGrid(pageLayout)

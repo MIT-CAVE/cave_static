@@ -136,7 +136,6 @@ const SessionPane = () => (
 
 const App = () => {
   const [mobileAppBarSide, setMobileAppBarSide] = useState(null)
-  const [isChartModalOpen, setIsChartModalOpen] = useState(false)
   const dispatch = useDispatch()
   const currentPage = useSelector(selectCurrentPage)
   const appBarData = useSelector(selectAppBarData)
@@ -213,7 +212,6 @@ const App = () => {
             isAppBarOpenMobile={mobileAppBarSide !== null}
             onOpenAppBarMobile={() => setMobileAppBarSide('left')}
             onCloseAppBarMobile={() => setMobileAppBarSide(null)}
-            isChartModalOpen={isChartModalOpen}
           />
           <LocalizationProvider dateAdapter={AdapterDayjs}>
             <Box sx={styles.page}>
@@ -223,7 +221,7 @@ const App = () => {
                 {anyDraggableDocked && <DockBar />}
                 <Box sx={styles.workspace}>
                   <Box sx={styles.content}>
-                    <Dashboard setIsChartModalOpen={setIsChartModalOpen} />
+                    <Dashboard />
                   </Box>
                   <Panes onBackToAppBar={setMobileAppBarSide} />
                   <AppModal onBackToAppBar={setMobileAppBarSide} />
@@ -237,7 +235,6 @@ const App = () => {
             isAppBarOpenMobile={mobileAppBarSide !== null}
             onOpenAppBarMobile={() => setMobileAppBarSide('right')}
             onCloseAppBarMobile={() => setMobileAppBarSide(null)}
-            isChartModalOpen={isChartModalOpen}
           />
         </Box>
         <VirtualKeyboard />

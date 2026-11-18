@@ -2,6 +2,7 @@ import {
   ClickAwayListener,
   Box,
   IconButton,
+  Modal,
   useMediaQuery,
 } from '@mui/material'
 import * as R from 'ramda'
@@ -68,7 +69,6 @@ const LeftAppBar = memo(
     isAppBarOpenMobile,
     onOpenAppBarMobile,
     onCloseAppBarMobile,
-    isChartModalOpen,
   }) => {
     const leftBar = useSelector(selectLeftAppBarDisplay)
     const leftGroupedAppBar = useSelector(selectLeftGroupedAppBar)
@@ -99,7 +99,6 @@ const LeftAppBar = memo(
           R.isNil(rightOpen) &&
           !isAppBarOpenMobile &&
           R.isEmpty(openModal) &&
-          !isChartModalOpen &&
           onOpenAppBarMobile && (
             <IconButton
               aria-label="Open left app bar"
@@ -140,7 +139,6 @@ const RightAppBar = memo(
     isAppBarOpenMobile,
     onOpenAppBarMobile,
     onCloseAppBarMobile,
-    isChartModalOpen,
   }) => {
     const rightBar = useSelector(selectRightAppBarDisplay)
     const rightGroupedAppBar = useSelector(selectRightGroupedAppBar)
@@ -171,7 +169,6 @@ const RightAppBar = memo(
           R.isNil(leftOpen) &&
           !isAppBarOpenMobile &&
           R.isEmpty(openModal) &&
-          !isChartModalOpen &&
           onOpenAppBarMobile && (
             <IconButton
               aria-label="Open right app bar"
@@ -220,6 +217,7 @@ const Panes = memo(({ onBackToAppBar }) => {
   const mirrorMode = useSelector(selectMirrorMode)
   const sync = useSelector(selectSync)
   const virtualKeyboard = useSelector(selectVirtualKeyboard)
+  const isMobile = useMediaQuery('(max-width: 768px)')
   const dispatch = useDispatch()
 
   const leftPane = R.assoc(
@@ -316,7 +314,7 @@ const Panes = memo(({ onBackToAppBar }) => {
     onBackToAppBar?.(side)
   }
 
-  return (
+  const panes = (
     <ClickAwayListener onClickAway={handlePaneClickAway}>
       <Box>
         {R.map(
@@ -343,6 +341,16 @@ const Panes = memo(({ onBackToAppBar }) => {
       </Box>
     </ClickAwayListener>
   )
+
+  if (isMobile && (R.isNotNil(leftOpen) || R.isNotNil(rightOpen))) {
+    return (
+      <Modal open hideBackdrop disableEnforceFocus>
+        <Box>{panes}</Box>
+      </Modal>
+    )
+  }
+
+  return panes
 })
 Panes.displayName = 'Panes'
 
