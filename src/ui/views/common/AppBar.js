@@ -4,6 +4,7 @@ import {
   IconButton,
   Tab,
   Tabs,
+  Tooltip,
   Typography,
   useMediaQuery,
 } from '@mui/material'
@@ -149,28 +150,41 @@ const ButtonInTabs = ({
   color,
   disabled,
   onClick,
-  sx = [],
   label,
+  labelMobile,
+  placement,
   mobileExpanded,
+  sx = [],
 }) => (
-  <IconButton
-    size="large"
-    sx={[
-      styles.tabBtn,
-      ...forceArray(sx),
-      mobileExpanded && styles.mobileTabBtn,
-    ]}
-    {...{ onClick, disabled }}
-  >
-    <FetchedIcon size={35} color={color} iconName={icon} />
-    {mobileExpanded && (
-      <Box component="span" sx={styles.mobileLabel}>
-        <Typography variant="button" sx={styles.mobileActionTypography}>
-          {label}
-        </Typography>
-      </Box>
-    )}
-  </IconButton>
+  // Disabled buttons cannot trigger tooltips, so hide it while loading
+  <Tooltip title={disabled ? '' : label} {...{ placement }}>
+    <IconButton
+      size="large"
+      aria-label={label}
+      sx={[
+        styles.tabBtn,
+        ...forceArray(sx),
+        mobileExpanded && styles.mobileTabBtn,
+      ]}
+      {...{ onClick, disabled }}
+    >
+      <FetchedIcon size={35} color={color} iconName={icon} />
+      {mobileExpanded && (
+        <Box component="span" sx={styles.mobileLabel}>
+          <Typography variant="button" sx={styles.mobileActionTypography}>
+            {labelMobile}
+          </Typography>
+        </Box>
+      )}
+    </IconButton>
+  </Tooltip>
+)
+
+// Tooltip passes the props injected by Tabs through to the Tab
+const TabWithTooltip = ({ label, labelMobile, placement, ...props }) => (
+  <Tooltip title={props.disabled ? '' : label} {...{ placement }}>
+    <Tab aria-label={label} label={labelMobile} {...props} />
+  </Tooltip>
 )
 
 const getAppBarItem = ({
@@ -187,13 +201,16 @@ const getAppBarItem = ({
   side,
   pages,
   panesData,
+  label,
+  placement,
 }) => {
   const color = R.prop('color', obj)
   const type = R.prop('type', obj)
   const icon = R.prop('icon', obj)
   const variant = R.prop('variant', obj)
   const path = ['pages', 'currentPage']
-  const label =
+  // Fetches names of panes, pages, and buttons to display on mobile view of the app bar
+  const labelMobile =
     type === 'pane' || key === paneId.SESSION || key === paneId.APP_SETTINGS
       ? R.propOr(key, 'name', panesData?.[key])
       : type === 'page'
@@ -213,12 +230,13 @@ const getAppBarItem = ({
   }
 
   return key === paneId.SESSION || key === paneId.APP_SETTINGS ? (
-    <Tab
+    <TabWithTooltip
+      {...{ label, placement }}
       sx={[styles.tab, mobileExpanded && styles.mobileTab]}
       key={key}
       value={key}
       disabled={key === paneId.SESSION ? false : loading}
-      label={mobileExpanded ? label : undefined}
+      labelMobile={mobileExpanded ? labelMobile : undefined}
       iconPosition={mobileExpanded ? 'start' : 'top'}
       icon={
         <FetchedIcon
@@ -237,8 +255,7 @@ const getAppBarItem = ({
     variant === 'modal' ? (
       <ButtonInTabs
         key={key}
-        {...{ icon, color, mobileExpanded }}
-        label={label}
+        {...{ icon, color, label, labelMobile, placement, mobileExpanded }}
         disabled={loading}
         onClick={() => {
           dispatch(
@@ -261,12 +278,13 @@ const getAppBarItem = ({
       />
     ) : (
       // default panes to wall
-      <Tab
+      <TabWithTooltip
+        {...{ label, placement }}
         sx={[styles.tab, mobileExpanded && styles.mobileTab]}
         key={key}
         value={key}
         disabled={loading}
-        label={mobileExpanded ? label : undefined}
+        labelMobile={mobileExpanded ? labelMobile : undefined}
         iconPosition={mobileExpanded ? 'start' : 'top'}
         icon={
           <FetchedIcon
@@ -285,8 +303,7 @@ const getAppBarItem = ({
   ) : type === 'button' ? (
     <ButtonInTabs
       key={key}
-      {...{ icon, color, mobileExpanded }}
-      label={label}
+      {...{ icon, color, label, labelMobile, placement, mobileExpanded }}
       disabled={loading}
       onClick={() => {
         dispatch(
@@ -306,7 +323,8 @@ const getAppBarItem = ({
     />
   ) : type === 'page' ? (
     mobileExpanded ? (
-      <Tab
+      <TabWithTooltip
+        {...{ label, labelMobile, placement }}
         sx={[
           styles.tab,
           styles.mobileTab,
@@ -315,7 +333,6 @@ const getAppBarItem = ({
         key={key}
         value={key}
         disabled={loading}
-        label={label}
         iconPosition="start"
         icon={
           <FetchedIcon
@@ -330,7 +347,7 @@ const getAppBarItem = ({
     ) : (
       <ButtonInTabs
         key={key}
-        {...{ icon, color }}
+        {...{ icon, color, label, placement }}
         disabled={loading}
         sx={[
           styles.navBtn,
@@ -424,6 +441,10 @@ const AppBar = ({
         sync,
         loading,
         dispatch,
+        // Use the item name, then the linked pane name, otherwise the item key
+        label:
+          R.propOr('', 'name', obj) || R.pathOr(key, [key, 'name'], panesData),
+        placement: side === 'right' ? 'left' : 'right',
         onMobileItemSelected,
         mobileExpanded,
         side,

@@ -5,13 +5,13 @@ import { useValueDisplayName } from './ChartContext'
 
 import {
   NumberFormat,
-  getDecimalScaleFactor,
-  getDecimalScaleLabel,
+  getYAxisLabelProps,
   findSubgroupLabels,
   getChartItemColor,
   findColoring,
   getQuartiles,
   tintColor,
+  resolveNumberFormat,
 } from '../../../../utils'
 import { markup, safeHtml } from '../../../../utils/html'
 
@@ -183,18 +183,11 @@ const EchartsBoxPlot = ({
         top: 24,
       }
 
-  const scaleFactor = getDecimalScaleFactor(yMax)
-  const scaleLabel = getDecimalScaleLabel(yMax)
+  const yAxisLabelProps = getYAxisLabelProps(numberFormat, yMax)
 
   const tooltipOrder = ['Drop', 'Min: ', 'Q1: ', 'Median: ', 'Q3: ', 'Max: ']
 
-  const resolvedNumberFormat = R.pipe(
-    R.values,
-    R.propOr([], 0),
-    R.is(Object)
-  )(numberFormat)
-    ? R.values(numberFormat)[0]
-    : (numberFormat ?? {})
+  const resolvedNumberFormat = resolveNumberFormat(numberFormat)
 
   const mapValuesForTooltip = (value) => {
     return value
@@ -211,10 +204,9 @@ const EchartsBoxPlot = ({
       data: xLabels,
     },
     yAxis: {
-      name: `${yAxisTitle}${scaleLabel ? ` (${scaleLabel})` : ''}`,
+      name: `${yAxisTitle}${yAxisLabelProps.nameSuffix}`,
       axisLabel: {
-        formatter: (value) =>
-          scaleLabel ? (+value / scaleFactor).toPrecision(3) : value,
+        formatter: yAxisLabelProps.formatter,
       },
     },
     series,
