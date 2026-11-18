@@ -206,7 +206,6 @@ const Pane = ({
           rightButton,
           pin,
           onPin,
-          onBack,
           side,
         }}
       />
