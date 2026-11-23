@@ -1,7 +1,7 @@
 import { Box, Modal, IconButton, useMediaQuery } from '@mui/material'
 import * as R from 'ramda'
 import { useEffect, useRef } from 'react'
-import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
+import { MdClose } from 'react-icons/md'
 import { useDispatch, useSelector } from 'react-redux'
 
 import { renderPropsLayout } from './renderLayout'
@@ -18,7 +18,6 @@ import {
   selectLocalizedNodeTypes,
   selectLocalizedGeoTypes,
   selectRichTextDefault,
-  selectMirrorMode,
 } from '../../../data/selectors'
 import { APP_BAR_WIDTH } from '../../../utils/constants'
 import { layoutType } from '../../../utils/enums'
@@ -92,11 +91,7 @@ const styles = {
     p: 1,
     px: 6,
   },
-  backButtonLeft: {
-    position: 'absolute',
-    left: 20,
-  },
-  backButtonRight: {
+  closeButton: {
     position: 'absolute',
     right: 20,
   },
@@ -125,7 +120,6 @@ const useHadFocusedInputOnMouseDown = (paperRef) => {
 
 const GeneralModal = ({ title, richText, children, onBack }) => {
   const sync = useSelector(selectSync)
-  const mirrorMode = useSelector(selectMirrorMode)
   const dispatch = useDispatch()
   const paperRef = useRef(null)
   const hadFocusedInputRef = useHadFocusedInputOnMouseDown(paperRef)
@@ -163,10 +157,10 @@ const GeneralModal = ({ title, richText, children, onBack }) => {
           {isMobile && (
             <IconButton
               aria-label="Back to previous view"
-              sx={mirrorMode ? styles.backButtonRight : styles.backButtonLeft}
+              sx={styles.closeButton}
               onClick={onBack}
             >
-              {mirrorMode ? <MdChevronRight /> : <MdChevronLeft />}
+              <MdClose />
             </IconButton>
           )}
           <RichLabel text={title} rich={richText === true} />

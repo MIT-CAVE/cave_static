@@ -6,10 +6,7 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import { useEffect, useRef } from 'react'
-import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
-import { useSelector } from 'react-redux'
-
-import { selectMirrorMode } from '../../../data/selectors'
+import { MdClose } from 'react-icons/md'
 
 const styles = {
   root: {
@@ -71,11 +68,7 @@ const styles = {
     pt: 1,
     px: 6,
   },
-  backButtonLeft: {
-    position: 'absolute',
-    left: 20,
-  },
-  backButtonRight: {
+  closeButton: {
     position: 'absolute',
     right: 20,
   },
@@ -101,7 +94,6 @@ const BaseModal = ({
     root: { sx: sxRoot, ...rootProps } = {},
     paper: { sx: sxPaper, ...paperProps } = {},
   } = slotProps
-  const mirrorMode = useSelector(selectMirrorMode)
   const isMobile = useMediaQuery('(max-width: 768px)')
   const paperRef = useRef(null)
   // By the time `onClose` fires for a backdrop click, native blur has already
@@ -159,10 +151,10 @@ const BaseModal = ({
           {isMobile && (
             <IconButton
               aria-label="Back to previous view"
-              sx={mirrorMode ? styles.backButtonRight : styles.backButtonLeft}
-              onClick={() => handleClose(null, 'backButton')}
+              sx={styles.closeButton}
+              onClick={() => handleClose(null, 'closeButton')}
             >
-              {mirrorMode ? <MdChevronRight /> : <MdChevronLeft />}
+              <MdClose />
             </IconButton>
           )}
           <Typography component="span" variant="h5">

@@ -12,12 +12,7 @@ import {
 } from '@mui/material'
 import * as R from 'ramda'
 import { useCallback, useContext, useMemo } from 'react'
-import {
-  MdGpsFixed,
-  MdMap,
-  MdChevronLeft,
-  MdChevronRight,
-} from 'react-icons/md'
+import { MdGpsFixed, MdMap, MdClose } from 'react-icons/md'
 import { PiPerspective } from 'react-icons/pi'
 import { useSelector, useDispatch } from 'react-redux'
 
@@ -30,7 +25,6 @@ import {
   selectMapStyleOptions,
   selectMapProjectionOptionsFunc,
   selectMapRichText,
-  selectMirrorMode,
 } from '../../../data/selectors'
 import { useMutateStateWithSync, useRichText } from '../../../utils/hooks'
 
@@ -103,11 +97,7 @@ const styles = {
     justifyContent: 'space-between',
     minHeight: 56,
   },
-  backButtonLeft: {
-    position: 'absolute',
-    left: 20,
-  },
-  backButtonRight: {
+  closeButton: {
     position: 'absolute',
     right: 20,
   },
@@ -127,7 +117,6 @@ const ListModal = ({
   onSelect,
 }) => {
   const isMobile = useMediaQuery('(max-width: 768px)')
-  const mirrorMode = useSelector(selectMirrorMode)
 
   return (
     <Modal
@@ -143,10 +132,10 @@ const ListModal = ({
           {isMobile && (
             <IconButton
               aria-label="Back to map"
-              sx={mirrorMode ? styles.backButtonRight : styles.backButtonLeft}
+              sx={styles.closeButton}
               onClick={onClose}
             >
-              {mirrorMode ? <MdChevronRight /> : <MdChevronLeft />}
+              <MdClose />
             </IconButton>
           )}
           <Typography

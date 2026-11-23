@@ -16,7 +16,7 @@ import TableRow from '@mui/material/TableRow'
 import PropTypes from 'prop-types'
 import * as R from 'ramda'
 import { useState } from 'react'
-import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
+import { MdClose } from 'react-icons/md'
 import { useDispatch, useSelector } from 'react-redux'
 
 import RichLabel from './RichLabel'
@@ -27,7 +27,6 @@ import {
   selectMergedNodes,
   selectNodeClustersAtZoomFunc,
   selectSync,
-  selectMirrorMode,
 } from '../../data/selectors'
 import { useRichText } from '../../utils/hooks'
 import { resolveRichText } from '../../utils/richText'
@@ -81,11 +80,7 @@ const styles = {
     justifyContent: 'center',
     px: 6,
   },
-  backButtonLeft: {
-    position: 'absolute',
-    left: 20,
-  },
-  backButtonRight: {
+  closeButton: {
     position: 'absolute',
     right: 20,
   },
@@ -108,7 +103,6 @@ const ClusterModal = ({
 }) => {
   const isMobile = useMediaQuery('(max-width: 768px)')
   const sync = useSelector(selectSync)
-  const mirrorMode = useSelector(selectMirrorMode)
   const dispatch = useDispatch()
   const handleClose = () => {
     dispatch(
@@ -302,10 +296,10 @@ const ClusterModal = ({
           {isMobile && (
             <IconButton
               aria-label="Back to previous view"
-              sx={mirrorMode ? styles.backButtonRight : styles.backButtonLeft}
+              sx={styles.closeButton}
               onClick={onBack ?? handleClose}
             >
-              {mirrorMode ? <MdChevronRight /> : <MdChevronLeft />}
+              <MdClose />
             </IconButton>
           )}
           <Typography sx={styles.title} variant="h5">
