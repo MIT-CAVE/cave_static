@@ -14,6 +14,7 @@ import {
   Tooltip,
   Autocomplete,
   TextField,
+  useMediaQuery,
 } from '@mui/material'
 import {
   DataGrid,
@@ -313,7 +314,16 @@ const ListItemSessionCardInput = ({
       </CardContent>
       <CardActions
         disableSpacing
-        sx={{ display: 'flex', justifyContent: 'flex-end', pt: 0 }}
+        sx={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          pt: 0,
+          '@media (max-width: 360px)': {
+            '& .MuiButton-startIcon, & .MuiButton-endIcon': {
+              display: 'none',
+            },
+          },
+        }}
       >
         <Stack direction="row" spacing={1} sx={{ pb: 0.75 }}>
           <ConfirmCancelButtons
@@ -352,6 +362,7 @@ const ListItemSessionCard = ({
   stdActions = [],
   extraActionItems = [],
   sx,
+  height = SESSION_CARD_HEIGHT,
   onClick,
 }) => {
   const stdActionInfo = {
@@ -387,7 +398,7 @@ const ListItemSessionCard = ({
         disabled,
         selected,
         selectable,
-        sx: { ...sx, height: SESSION_CARD_HEIGHT },
+        sx: { ...sx, height },
         onClick,
       }}
       title={teamName}
@@ -579,6 +590,7 @@ const ActionModal = ({ open, label, confirmText, onConfirm, onCancel }) => {
 
 const SessionPane = ({ width = PANE_WIDTH }) => {
   const dispatch = useDispatch()
+  const isMobile = useMediaQuery('(max-width: 768px)')
   const {
     modalOpen: resetModalOpen,
     handleOpenModal: handleOpenResetModal,
@@ -865,17 +877,26 @@ const SessionPane = ({ width = PANE_WIDTH }) => {
   return (
     <>
       <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          height: (theme) => `calc(100% - ${theme.spacing(2.5)})`,
-          position: 'absolute',
-          ...(width && {
-            width: (theme) =>
-              `calc(${typeof width === 'number' ? `${width}px` : width} - ${theme.spacing(5)})`,
-          }),
-        }}
+        sx={[
+          {
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            height: (theme) => `calc(100% - ${theme.spacing(2.5)})`,
+            position: 'absolute',
+            ...(width && {
+              width: (theme) =>
+                `calc(${typeof width === 'number' ? `${width}px` : width} - ${theme.spacing(5)})`,
+            }),
+          },
+          isMobile && {
+            width: (theme) => `calc(100% - ${theme.spacing(5)})`,
+            overflowY: 'auto',
+            '& > .MuiCard-root': {
+              flexShrink: 0,
+            },
+          },
+        ]}
       >
         {/* Current session view */}
         <UnstyledHeader
@@ -910,6 +931,15 @@ const SessionPane = ({ width = PANE_WIDTH }) => {
             selected
             {...{ sessionName, sessionDescription }}
             teamName={teamCurrent.teamName}
+            height={isMobile ? 'auto' : undefined}
+            sx={
+              isMobile && {
+                overflowWrap: 'anywhere',
+                '& .MuiCardHeader-content': {
+                  minWidth: 0,
+                },
+              }
+            }
             stdActions={[
               {
                 name: 'edit',
@@ -952,13 +982,16 @@ const SessionPane = ({ width = PANE_WIDTH }) => {
               paginationModel: { pageSize: 5, page: 0 },
             },
           }}
-          sx={{
-            flex: 1,
-            minHeight: 0,
-            '.MuiDataGrid-virtualScrollerRenderZone': {
-              width: '97%',
+          sx={[
+            {
+              flex: 1,
+              minHeight: 0,
+              '.MuiDataGrid-virtualScrollerRenderZone': {
+                width: '97%',
+              },
             },
-          }}
+            isMobile && { flex: '1 0 240px' },
+          ]}
           getRowHeight={(params) => {
             const index = params.model.index
             return (
