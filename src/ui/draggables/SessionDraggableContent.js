@@ -16,6 +16,7 @@ const styles = {
   stackedLabel: {
     cursor: 'text',
     gap: 0.5,
+    minWidth: 0,
   },
   viewingLabel: {
     lineHeight: 1.2,
@@ -24,6 +25,20 @@ const styles = {
     lineHeight: 1.2,
     fontWeight: 600,
     whiteSpace: 'nowrap',
+  },
+  mobileSessionName: {
+    '@media (max-width: 768px)': {
+      whiteSpace: 'normal',
+      overflowWrap: 'anywhere',
+    },
+  },
+  sessionInput: {
+    minWidth: '280px',
+  },
+  mobileSessionInput: {
+    '@media (max-width: 768px)': {
+      minWidth: 0,
+    },
   },
 }
 
@@ -99,7 +114,7 @@ const SessionDraggableContent = ({ docked = false, onEditingChange }) => {
       disableClearable
       value={currentSession}
       options={sessionOptions}
-      sx={{ minWidth: '280px' }}
+      sx={[styles.sessionInput, docked && styles.mobileSessionInput]}
       renderInput={(params) => (
         <TextField
           focused
@@ -124,7 +139,10 @@ const SessionDraggableContent = ({ docked = false, onEditingChange }) => {
       >
         You are viewing
       </Typography>
-      <Typography variant="body2" sx={styles.sessionName}>
+      <Typography
+        variant="body2"
+        sx={[styles.sessionName, styles.mobileSessionName]}
+      >
         {currentSession?.sessionName}
       </Typography>
     </Stack>

@@ -22,10 +22,12 @@ import {
   selectDataLoading,
   selectPages,
   selectPanesData,
+  selectAnyDraggableDocked,
 } from '../../../data/selectors'
 import { APP_BAR_WIDTH } from '../../../utils/constants'
 import { paneId } from '../../../utils/enums'
 import { useMutateState } from '../../../utils/hooks'
+import DockBar from '../../draggables/DockBar'
 
 import { FetchedIcon } from '../../compound'
 
@@ -47,6 +49,8 @@ const styles = {
     width: '100vw',
     height: '100vh',
     boxSizing: 'border-box',
+    overflowX: 'hidden',
+    overflowY: 'auto',
   },
   rightRoot: {
     borderLeft: 1,
@@ -80,6 +84,7 @@ const styles = {
   },
   mobileNavSection: {
     alignItems: 'stretch',
+    flexShrink: 0,
   },
   mobileTab: {
     width: '100%',
@@ -378,6 +383,7 @@ const AppBar = ({
   const sync = useSelector(selectSync)
   const pages = useSelector(selectPages)
   const panesData = useSelector(selectPanesData)
+  const anyDraggableDocked = useSelector(selectAnyDraggableDocked)
 
   const waitTimeout = useRef(0)
   const [loading, setLoading] = useState(false)
@@ -465,6 +471,7 @@ const AppBar = ({
         mobileExpanded && styles.mobileExpandedRoot,
       ]}
     >
+      {isMobile && anyDraggableDocked && <DockBar />}
       <Tabs
         sx={[
           styles.navSection,

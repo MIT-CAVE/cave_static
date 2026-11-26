@@ -11,6 +11,10 @@ const styles = {
     color: 'text.primary',
     borderRadius: 1,
     alignItems: 'center',
+    '@media (max-width: 768px)': {
+      width: '100%',
+      minWidth: 0,
+    },
   },
 }
 

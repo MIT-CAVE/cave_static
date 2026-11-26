@@ -30,13 +30,24 @@ const PLAY_ICON_SIZE = 24
 const styles = {
   root: {
     alignItems: 'center',
+    '@media (max-width: 768px)': {
+      width: '100%',
+      minWidth: 0,
+    },
   },
   rows: {
     alignItems: 'stretch',
+    '@media (max-width: 768px)': {
+      flex: '1 1 auto',
+      minWidth: 0,
+    },
   },
   statusRow: {
     alignItems: 'center',
     justifyContent: 'space-between',
+    '@media (max-width: 768px)': {
+      flexWrap: 'wrap',
+    },
   },
   currentTime: {
     display: 'inline-block',
@@ -45,13 +56,23 @@ const styles = {
   transportRow: {
     alignItems: 'center',
     justifyContent: 'space-between',
+    '@media (max-width: 768px)': {
+      flexWrap: 'wrap',
+    },
   },
   transportButtons: {
     alignItems: 'center',
+    '@media (max-width: 768px)': {
+      flexWrap: 'wrap',
+    },
   },
   readout: {
     whiteSpace: 'nowrap',
     mr: 2,
+    '@media (max-width: 768px)': {
+      whiteSpace: 'normal',
+      overflowWrap: 'anywhere',
+    },
   },
   speedButton: {
     textTransform: 'none',

@@ -1,5 +1,5 @@
 import './App.css'
-import { ThemeProvider, Box, createTheme } from '@mui/material'
+import { ThemeProvider, Box, createTheme, useMediaQuery } from '@mui/material'
 import { StyledEngineProvider } from '@mui/material/styles'
 import { LocalizationProvider } from '@mui/x-date-pickers'
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
@@ -151,6 +151,8 @@ const App = () => {
 
   const demoTimeout = useRef(-1)
 
+  const isMobile = useMediaQuery('(max-width: 768px)')
+
   useEffect(() => {
     if (!hasData) {
       hasPreloadedIcons.current = false
@@ -218,7 +220,7 @@ const App = () => {
               <Loader />
 
               <ErrorBoundary fallback={<SessionPane />}>
-                {anyDraggableDocked && <DockBar />}
+                {!isMobile && anyDraggableDocked && <DockBar />}
                 <Box sx={styles.workspace}>
                   <Box sx={styles.content}>
                     <Dashboard />
