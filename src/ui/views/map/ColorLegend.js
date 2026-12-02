@@ -1,26 +1,8 @@
-import {
-  Divider,
-  FormControlLabel,
-  Grid,
-  IconButton,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Paper,
-  Stack,
-  Switch,
-  ToggleButton,
-  Typography,
-} from '@mui/material'
+import { Grid, IconButton, Paper, Stack, Typography } from '@mui/material'
 import * as R from 'ramda'
 import { memo, useCallback, useMemo, useState } from 'react'
-import {
-  MdClose,
-  MdMoreVert,
-  // MdOutlineSwapVert,
-} from 'react-icons/md'
-import { TbFocusAuto, TbRowInsertBottom, TbRowInsertTop } from 'react-icons/tb'
+// import { MdOutlineSwapVert } from 'react-icons/md'
+import { TbFocusAuto } from 'react-icons/tb'
 import { useSelector } from 'react-redux'
 
 import {
@@ -30,15 +12,18 @@ import {
   useGradient,
   WithEditBadge,
 } from './Legend'
+import StopMenu, {
+  NEW_STOP_HIGHLIGHT_ANIMATION,
+  getNewStopHighlightSx,
+} from './StopMenu'
 
 import {
   selectLegendNumberFormatFunc,
   selectParsedGradient,
 } from '../../../data/selectors'
 import { propId, scaleId } from '../../../utils/enums'
-import { useMenu } from '../../../utils/hooks'
 import { labelText, resolveRichText } from '../../../utils/richText'
-import { getScaledValue } from '../../../utils/scales'
+import { getNewGradientStop, getScaledValue } from '../../../utils/scales'
 import ColorPicker, { useColorPicker } from '../../compound/ColorPicker'
 import RippleBox from '../../compound/RippleBox'
 import NumberField from '../../prototypes/NumberField'
@@ -53,6 +38,9 @@ import {
 } from '../../../utils'
 
 const styles = {
+  // Top starts inside the row, as its top edge already sits above the fields
+  // (label headroom)
+  newStop: getNewStopHighlightSx('8px -8px -6px'),
   legendSection: {
     height: '100%',
     width: '100%',
@@ -117,133 +105,6 @@ const WithEditColorBadge = ({ showBadge, ...props }) => (
   />
 )
 
-const ToggleMenuItem = ({ disabled, label, value, onClick }) => (
-  <MenuItem {...{ disabled }}>
-    <FormControlLabel
-      {...{ label }}
-      slotProps={{ typography: { variant: 'body2' } }}
-      control={
-        <Switch
-          sx={{ mr: 1 }}
-          size="small"
-          checked={value}
-          onChange={onClick}
-        />
-      }
-    />
-  </MenuItem>
-)
-
-const BaseMenuItem = ({ disabled, label, reactIcon: ReactIcon, onClick }) => (
-  <MenuItem {...{ disabled, onClick }}>
-    <ListItemIcon>
-      <ReactIcon size={20} />
-    </ListItemIcon>
-    <ListItemText slotProps={{ primary: { variant: 'body2' } }}>
-      {label}
-    </ListItemText>
-  </MenuItem>
-)
-
-const ColorMenu = ({
-  index,
-  dataIndices,
-  editLabelAt,
-  onAddColorAt,
-  onRemoveColorAt,
-  onToggleEditLabelAt,
-}) => {
-  const [menuIndex, setMenuIndex] = useState(null)
-
-  const {
-    anchorEl,
-    handleOpenMenu: handleOpenMenuRaw,
-    handleCloseMenu: handleCloseMenuRaw,
-  } = useMenu()
-
-  const handleOpenMenu = useCallback(
-    (index) => (event) => {
-      handleOpenMenuRaw(event)
-      setMenuIndex(index)
-    },
-    [handleOpenMenuRaw]
-  )
-
-  const handleCloseMenu = useCallback(
-    (event) => {
-      handleCloseMenuRaw(event)
-      setMenuIndex(null)
-    },
-    [handleCloseMenuRaw]
-  )
-
-  const dataIndex = dataIndices[index]
-  const nextDataIndex = dataIndices[index + 1]
-
-  return (
-    <div>
-      <ToggleButton
-        sx={{
-          p: '1px',
-          mt: '20px !important',
-          borderRadius: '50%',
-        }}
-        color="warning"
-        value="color-menu"
-        selected={index === menuIndex}
-        onClick={handleOpenMenu(index)}
-      >
-        <MdMoreVert size={18} />
-      </ToggleButton>
-      <Menu
-        {...{ anchorEl }}
-        open={Boolean(anchorEl)}
-        onClose={handleCloseMenu}
-        anchorOrigin={{ horizontal: 'left', vertical: 'bottom' }}
-        transformOrigin={{
-          horizontal: 'right',
-          vertical: 'top',
-        }}
-        slotProps={{ paper: { sx: { width: '21.5ch' } } }}
-        sx={{ p: 0 }}
-      >
-        <BaseMenuItem
-          label="Add Color Above"
-          reactIcon={TbRowInsertTop}
-          onClick={(event) => {
-            onAddColorAt(dataIndex)()
-            handleCloseMenu(event)
-          }}
-        />
-        <BaseMenuItem
-          label="Add Color Below"
-          reactIcon={TbRowInsertBottom}
-          onClick={(event) => {
-            onAddColorAt(nextDataIndex)()
-            handleCloseMenu(event)
-          }}
-        />
-        <Divider />
-        <ToggleMenuItem
-          label="Edit Label"
-          onClick={onToggleEditLabelAt(dataIndex)}
-          value={editLabelAt[dataIndex]}
-        />
-        <Divider />
-        <BaseMenuItem
-          disabled={dataIndices.length < 3}
-          label="Remove Color"
-          reactIcon={MdClose}
-          onClick={(event) => {
-            onRemoveColorAt(dataIndex)()
-            handleCloseMenu(event)
-          }}
-        />
-      </Menu>
-    </div>
-  )
-}
-
 const ColorEditSection = ({
   colorByProp,
   valueRange,
@@ -263,6 +124,19 @@ const ColorEditSection = ({
   onClose,
 }) => {
   const [editLabelAt, setEditLabelAt] = useState({})
+  // `rawIndex` (React key) of the most recently added stop, while highlighted
+  const [highlightedRaw, setHighlightedRaw] = useState(null)
+  const clearHighlight = useCallback(() => setHighlightedRaw(null), [])
+  // Child animations (e.g. ripples) bubble `animationend`; only react to ours
+  const handleAnimationEnd = useCallback(
+    (event) => {
+      if (event.animationName === NEW_STOP_HIGHLIGHT_ANIMATION) clearHighlight()
+    },
+    [clearHighlight]
+  )
+  const scrollIntoViewRef = useCallback((element) => {
+    element?.scrollIntoView?.({ block: 'nearest' })
+  }, [])
   const parsedGradient = useSelector((state) =>
     selectParsedGradient(state, 'color', colorByProp, valueRange)
   )
@@ -281,13 +155,28 @@ const ColorEditSection = ({
   )
 
   const handleAddColorAt = useCallback(
-    (dataIndex) => {
-      const index = dataIndices.indexOf(dataIndex)
-      setItemsOrder(R.insert(index, dataIndices.length))
-      setValues(R.insert(index, 0)) // FIXME: Move new gradient value logic here
-      return onAddColorAt(dataIndex)
+    (at) => {
+      const newStop = getNewGradientStop({
+        values: parsedGradient.values,
+        attrs: colors,
+        attr: 'color',
+        at,
+        scale: valueRange?.gradient?.scale,
+        scaleParams: valueRange?.gradient?.scaleParams,
+      })
+      setItemsOrder(R.insert(at, dataIndices.length))
+      setValues(R.insert(at, newStop.value))
+      setHighlightedRaw(dataIndices.length)
+      return onAddColorAt(at, newStop)
     },
-    [dataIndices, onAddColorAt]
+    [
+      colors,
+      dataIndices.length,
+      onAddColorAt,
+      parsedGradient.values,
+      valueRange?.gradient?.scale,
+      valueRange?.gradient?.scaleParams,
+    ]
   )
 
   const handleRemoveColorAt = useCallback(
@@ -350,12 +239,18 @@ const ColorEditSection = ({
             )} */
         const isLabelEmpty = labels[index] == null || labels[index] === ''
         const isLastStepScaleItem = isStepScale && index === lastIndex
+        const isHighlighted = rawIndex === highlightedRaw
         return (
           <Grid
             key={rawIndex}
             container
             spacing={1}
+            ref={isHighlighted ? scrollIntoViewRef : undefined}
+            onAnimationEnd={isHighlighted ? handleAnimationEnd : undefined}
+            onPointerDown={isHighlighted ? clearHighlight : undefined}
+            onFocus={isHighlighted ? clearHighlight : undefined}
             sx={{
+              ...(isHighlighted && styles.newStop),
               alignItems: 'center',
               // Make sure this component referred to by dataIndex is not re-rendered by
               // keeping it in the same DOM position while only changing the order in
@@ -417,10 +312,12 @@ const ColorEditSection = ({
               )}
             </Grid>
             <Grid size="auto">
-              <ColorMenu
+              <StopMenu
                 {...{ index, dataIndices, editLabelAt }}
-                onAddColorAt={handleAddColorAt}
-                onRemoveColorAt={handleRemoveColorAt}
+                attr="Color"
+                buttonSx={{ mt: '20px !important' }}
+                onAddAt={handleAddColorAt}
+                onRemoveAt={handleRemoveColorAt}
                 onToggleEditLabelAt={handleToggleEditLabelAt}
               />
             </Grid>
@@ -451,48 +348,19 @@ const NumericalColorLegend = ({
   const gradient = valueRange.gradient
 
   const handleAddColorAt = useCallback(
-    (dataIndex) => () => {
-      const scale = gradient.scale
-      // eslint-disable-next-line no-unused-vars
-      const scaleParams = gradient.scaleParams
-      // eslint-disable-next-line no-unused-vars
-      const isStepScale = scale === scaleId.STEP
-      const newItem = {
-        value: 0, // FIXME: Use getScaledValue
-        color: '#fff', // FIXME: Use getScaledValue
-      }
-
-      // const newItem = {
-      //   value: getScaledValue(
-      //     [dataIndices[dataIndex - 1], dataIndices[dataIndex]],
-      //     values,
-      //     dataIndex,
-      //     isStepScale ? scaleId.LINEAR : scale,
-      //     scaleParams
-      //   ),
-      //   color: getScaledValue(
-      //     dataIndices,
-      //     colors,
-      //     dataIndex,
-      //     isStepScale ? scaleId.LINEAR : scale,
-      //     scaleParams
-      //   ),
-      // }
-
-      const newGradientData = R.insert(dataIndex, newItem)(gradient.data)
+    (at, newStop) => {
+      // `at` is a position among color stops; map it to a `gradient.data` index
+      const lastColorIndex = dataIndices.length - 1
+      const insertIndex =
+        at <= lastColorIndex ? dataIndices[at] : dataIndices[lastColorIndex] + 1
+      const newGradientData = R.insert(insertIndex, newStop)(gradient.data)
       onChangePropAttr([colorBy, 'gradient', 'data'])(newGradientData)
     },
-    [
-      colorBy,
-      gradient?.data,
-      gradient?.scale,
-      gradient?.scaleParams,
-      onChangePropAttr,
-    ]
+    [colorBy, dataIndices, gradient?.data, onChangePropAttr]
   )
 
   const handleRemoveColorAt = useCallback(
-    (dataIndex) => () => {
+    (dataIndex) => {
       const gradientItem = gradient.data[dataIndex]
       if ('size' in gradientItem) {
         const newItem = R.dissoc('color')(gradientItem)

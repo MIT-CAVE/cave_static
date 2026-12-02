@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
-import React from 'react'
 import { Provider } from 'react-redux'
+
+import { chartTitleDecorator, playChartTitle } from './chartTitleStory'
 
 import { BubblePlot } from '../../ui/charts'
 
@@ -52,4 +53,11 @@ export const SimpleBubble = {
       traffic: { precision: 0 },
     },
   },
+}
+
+// The chart title is shown above the chart, clear of the chart's own content
+export const WithTitle = {
+  decorators: [chartTitleDecorator],
+  args: SimpleBubble.args,
+  play: playChartTitle,
 }

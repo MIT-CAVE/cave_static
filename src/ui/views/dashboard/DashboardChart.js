@@ -12,12 +12,14 @@ import {
   selectSlimStatGroupings,
   selectNumberFormatPropsFn,
 } from '../../../data/selectors'
+import { SORTABLE_CHART_TYPES } from '../../../utils/constants'
 import {
   chartVariant,
   distributionTypes,
   distributionYAxes,
 } from '../../../utils/enums'
 import { useChartRichText } from '../../../utils/hooks'
+import { getMixedChartType } from '../../../utils/mixedChartTypes'
 import {
   escapeRichText,
   labelText,
@@ -51,7 +53,13 @@ import {
   cleanUndefinedStats,
 } from '../../../utils'
 
-const DashboardChart = ({ chartObj, path }) => {
+const DashboardChart = ({
+  chartObj,
+  path,
+  showControls = true,
+  controlValues,
+  onControlValueChange,
+}) => {
   const [formattedData, setFormattedData] = useState([])
   const [loading, setLoading] = useState(true)
   const [prevChartObj, setPrevChartObj] = useState(null)
@@ -91,8 +99,8 @@ const DashboardChart = ({ chartObj, path }) => {
     'distributionVariant',
     cleanedChartObj
   )
-  const leftVariant = R.propOr('line', 'leftVariant', cleanedChartObj)
-  const rightVariant = R.propOr('bar', 'rightVariant', cleanedChartObj)
+  const leftVariant = getMixedChartType(cleanedChartObj, 'left')
+  const rightVariant = getMixedChartType(cleanedChartObj, 'right')
   const showNA = R.propOr(false, 'showNA', cleanedChartObj)
 
   const getColors = useSelector(selectChartColors)
@@ -155,14 +163,24 @@ const DashboardChart = ({ chartObj, path }) => {
       path,
       chartHoverOrder,
       xAxisOrder,
+      sortable: SORTABLE_CHART_TYPES.includes(chartType),
+      maximized: Boolean(chartObj.maximized),
+      controlsVisible: showControls,
+      controlValues,
+      onControlValueChange,
       valueNames,
     }),
     [
       chartObj.title,
+      chartObj.maximized,
       chartRichText,
       path,
       chartHoverOrder,
       xAxisOrder,
+      chartType,
+      showControls,
+      controlValues,
+      onControlValueChange,
       valueNames,
     ]
   )
@@ -528,9 +546,15 @@ const DashboardChart = ({ chartObj, path }) => {
             }}
           />
         ) : chartType === chartVariant.SUNBURST ? (
-          <Sunburst data={formattedData} {...{ colors, numberFormat }} />
+          <Sunburst
+            data={formattedData}
+            {...{ colors, numberFormat, xAxisTitle, yAxisTitle }}
+          />
         ) : chartType === chartVariant.TREEMAP ? (
-          <Treemap data={formattedData} {...{ colors, numberFormat }} />
+          <Treemap
+            data={formattedData}
+            {...{ colors, numberFormat, xAxisTitle, yAxisTitle }}
+          />
         ) : chartType === chartVariant.GAUGE ? (
           <GaugeChart
             data={formattedData}

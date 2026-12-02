@@ -186,3 +186,93 @@ export const getScaledValue = R.curry(
     return result != null && !Number.isNaN(result) ? result : fallback
   }
 )
+
+/**
+ * Derives a new gradient stop (`value` and `color` or `size`) to insert at
+ * position `at` (0..values.length) of a gradient whose stops are `values`
+ * and `attrs`, where `attr` is either `'color'` or `'size'`.
+ *
+ * - Interior stops take the midpoint of their neighbors in the scale's
+ *   transformed space (e.g. the geometric mean for `'log'`).
+ * - Edge stops copy the edge attribute and extrapolate the value by the gap
+ *   to the next stop (or duplicate the value if there is only one stop).
+ * - The `'step'` scale is interpolated as `'linear'`.
+ * - Sizes (e.g. `'12px'`) are interpolated numerically, rounded and kept
+ *   in `px`, with a minimum of `1px`.
+ */
+export const getNewGradientStop = ({
+  values,
+  attrs,
+  attr = 'color',
+  at,
+  scale = scaleId.LINEAR,
+  scaleParams = {},
+}) => {
+  const isSize = attr === 'size'
+  const defaultAttr = isSize ? '12px' : '#ffffff'
+  const lastIndex = values.length - 1
+  if (lastIndex < 0) return { value: 0, [attr]: defaultAttr }
+
+  const interpScale = scale === scaleId.STEP ? scaleId.LINEAR : scale
+  const params = {
+    ...scaleParams,
+    exponent:
+      scaleParams?.exponent ?? getScaleParamDefaults(scaleParamId.EXPONENT),
+  }
+  const transform = getScaleTransform(interpScale, params)
+  const inverse = getInverseScaleTransform(interpScale, params)
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v)
+
+  const isEdge = at <= 0 || at > lastIndex
+  const neighborIndex = at <= 0 ? 0 : Math.min(at, lastIndex + 1) - 1
+  const neighborValue = values[isEdge ? neighborIndex : at]
+  const edgeAttr = attrs[neighborIndex]
+
+  let value
+  if (!isEdge) {
+    const a = transform(values[at - 1])
+    const b = transform(values[at])
+    value = inverse((a + b) / 2)
+  } else if (lastIndex > 0) {
+    // Extrapolate away from the edge using the gap to the adjacent stop
+    const innerIndex = at <= 0 ? 1 : lastIndex - 1
+    const edge = transform(values[neighborIndex])
+    const gap = edge - transform(values[innerIndex])
+    value = inverse(edge + gap)
+  } else {
+    value = values[0]
+  }
+  if (!isNum(value)) value = isNum(neighborValue) ? neighborValue : 0
+
+  if (isSize) {
+    const sizes = attrs.map(parseFloat)
+    const size = isEdge
+      ? sizes[neighborIndex]
+      : getScaledValue(
+          values,
+          sizes,
+          value,
+          interpScale,
+          params,
+          sizes[Math.max(at - 1, 0)]
+        )
+    return {
+      value,
+      size: isNum(size) ? `${Math.max(1, Math.round(size))}px` : defaultAttr,
+    }
+  }
+
+  const color = isEdge
+    ? edgeAttr
+    : getScaledValue(
+        values,
+        attrs,
+        value,
+        interpScale,
+        params,
+        attrs[Math.max(at - 1, 0)]
+      )
+  const resolved = color ?? edgeAttr ?? defaultAttr
+  const parsed = colord(resolved)
+  return { value, color: parsed.isValid() ? parsed.toHex() : resolved }
+}

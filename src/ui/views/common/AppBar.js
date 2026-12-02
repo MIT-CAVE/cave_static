@@ -16,6 +16,7 @@ import { sendCommand } from '../../../data/data'
 import { mutateLocal } from '../../../data/local'
 import {
   selectCurrentPage,
+  selectOpenModal,
   selectSync,
   selectSessionLoading,
   selectIgnoreLoading,
@@ -160,6 +161,7 @@ const ButtonInTabs = ({
   placement,
   mobileExpanded,
   sx = [],
+  ...props
 }) => (
   // Disabled buttons cannot trigger tooltips, so hide it while loading
   <Tooltip title={disabled ? '' : label} {...{ placement }}>
@@ -172,6 +174,7 @@ const ButtonInTabs = ({
         mobileExpanded && styles.mobileTabBtn,
       ]}
       {...{ onClick, disabled }}
+      {...props}
     >
       <FetchedIcon size={35} color={color} iconName={icon} />
       {mobileExpanded && (
@@ -197,6 +200,7 @@ const getAppBarItem = ({
   key,
   pin,
   currentPage,
+  openModal,
   changePane,
   sync,
   loading,
@@ -261,16 +265,22 @@ const getAppBarItem = ({
       <ButtonInTabs
         key={key}
         {...{ icon, color, label, labelMobile, placement, mobileExpanded }}
+        // Opts out of `useModalClickAway`: this button owns the toggle, so
+        // the click-away close and this handler can't race on one click
+        data-modal-toggle="true"
         disabled={loading}
         onClick={() => {
           dispatch(
             mutateLocal({
               path: ['panes', 'paneState', 'center'],
-              value: {
-                open: key,
-                type: 'pane',
-                returnToAppBarSide: mobileExpanded ? side : null,
-              },
+              value:
+                openModal === key
+                  ? {}
+                  : {
+                      open: key,
+                      type: 'pane',
+                      returnToAppBarSide: mobileExpanded ? side : null,
+                    },
               sync: !includesPath(R.values(sync), [
                 'panes',
                 'paneState',
@@ -377,6 +387,7 @@ const AppBar = ({
 }) => {
   const dispatch = useDispatch()
   const currentPage = useSelector(selectCurrentPage)
+  const openModal = useSelector(selectOpenModal)
   const sessionLoading = useSelector(selectSessionLoading)
   const dataLoading = useSelector(selectDataLoading)
   const ignoreLoading = useSelector(selectIgnoreLoading)
@@ -443,6 +454,7 @@ const AppBar = ({
         pin,
         obj,
         currentPage,
+        openModal,
         changePane,
         sync,
         loading,

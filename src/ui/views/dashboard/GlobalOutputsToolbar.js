@@ -25,6 +25,7 @@ import {
   selectMergedGlobalOutputs,
   selectRichTextDefault,
 } from '../../../data/selectors'
+import { SORTABLE_CHART_TYPES } from '../../../utils/constants'
 import { chartOption, chartVariant } from '../../../utils/enums'
 import { labelText, resolveRichText } from '../../../utils/richText'
 
@@ -89,7 +90,14 @@ const GlobalOutputsToolbar = ({ index }) => {
       mutateLocal({
         path,
         sync: !includesPath(R.values(sync), path),
-        value: R.assoc('chartType', value)(chartObj),
+        value: R.pipe(
+          R.assoc('chartType', value),
+          // The order of the x-axis can only be changed with `Sort By`
+          R.unless(
+            R.always(SORTABLE_CHART_TYPES.includes(value)),
+            R.dissoc('xAxisOrder')
+          )
+        )(chartObj),
       })
     )
   }

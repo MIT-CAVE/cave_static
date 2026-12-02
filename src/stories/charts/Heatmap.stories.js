@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
-import React from 'react'
 import { Provider } from 'react-redux'
+
+import { chartTitleDecorator, playChartTitle } from './chartTitleStory'
 
 import { Heatmap } from '../../ui/charts'
 
@@ -79,4 +80,11 @@ export const SimpleHeatmap = {
     yAxisTitle: 'Shift Time',
     numberFormat: { precision: 0, unit: 'orders' },
   },
+}
+
+// The chart title is shown above the chart, clear of the chart's own content
+export const WithTitle = {
+  decorators: [chartTitleDecorator],
+  args: SimpleHeatmap.args,
+  play: playChartTitle,
 }

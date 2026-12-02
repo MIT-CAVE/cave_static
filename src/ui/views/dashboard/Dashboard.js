@@ -17,8 +17,7 @@ import {
   useMemo,
   useState,
 } from 'react'
-// eslint-disable-next-line import/no-unresolved
-import ReactGridLayout from 'react-grid-layout/legacy'
+import { ReactGridLayout } from 'react-grid-layout/legacy'
 import { MdAdd } from 'react-icons/md'
 import { useSelector } from 'react-redux'
 import { AutoSizer } from 'react-virtualized-auto-sizer'
@@ -37,7 +36,13 @@ import {
   selectCharts,
   selectMapExistsById,
 } from '../../../data/selectors'
-import { APP_BAR_WIDTH, CHART_DEFAULTS } from '../../../utils/constants'
+import {
+  APP_BAR_WIDTH,
+  CHART_DEFAULTS,
+  CHART_TYPES_WITH_CONTROLS,
+  DEFAULT_NUM_BUCKETS,
+  DEFAULT_SYNC_AXES,
+} from '../../../utils/constants'
 import { chartVariant } from '../../../utils/enums'
 import { useIndexedModal, useMutateStateWithSync } from '../../../utils/hooks'
 import ChartToolsModal from '../common/ChartToolsModal'
@@ -48,10 +53,16 @@ import Map from '../map/Map'
 import { getFreeName, getNumActiveFilters } from '../../../utils'
 
 import 'react-grid-layout/css/styles.css'
-// eslint-disable-next-line import/no-extraneous-dependencies
+// eslint-disable-next-line import-x/no-extraneous-dependencies
 import 'react-resizable/css/styles.css'
 
 const DashboardChart = lazy(() => import('./DashboardChart'))
+
+// The radius of the card of a chart (a `Paper`). The element that holds the card
+// has it too, as it hides the overflow of the shadow of the card, which would
+// otherwise be cut into a square.
+const getCardRadius = ({ editLayoutMode, isMaximized, isHighlighted }) =>
+  isHighlighted ? '7px' : editLayoutMode && !isMaximized ? 5 : 1
 
 const styles = {
   root: {
@@ -77,6 +88,8 @@ const styles = {
     minHeight: 0,
     minWidth: 0,
     overflow: 'hidden',
+    // The one of the element that holds it (see `getCardRadius`)
+    borderRadius: 'inherit',
   },
   loader: {
     mx: 'auto',
@@ -119,6 +132,37 @@ const DashboardItem = memo(
     const showNA = R.propOr(false, 'showNA')(chartObj)
     const chartHoverOrder = R.propOr('seriesDesc', 'chartHoverOrder')(chartObj)
     const chartType = R.propOr(chartVariant.BAR, 'chartType')(chartObj)
+    const xAxisOrder = R.propOr('default', 'xAxisOrder')(chartObj)
+
+    // The controls below the chart are hidden until asked for. Maximizing the
+    // chart always shows them (there is room), and minimizing it goes back to
+    // `saved`: what they were before maximizing, or what the user chose while
+    // it was maximized. The values of the controls that are not saved in the
+    // chart are kept here to tell if any differs from its default.
+    const [controls, setControls] = useState({
+      open: isMaximized,
+      saved: false,
+      isMaximized,
+    })
+    if (controls.isMaximized !== isMaximized) {
+      setControls({
+        open: isMaximized || controls.saved,
+        saved: controls.open,
+        isMaximized,
+      })
+    }
+    const showControls = controls.open
+    const [controlValues, setControlValues] = useState({})
+    const hasControls =
+      vizType !== 'map' && CHART_TYPES_WITH_CONTROLS.includes(chartType)
+    const controlsModified =
+      xAxisOrder !== 'default' ||
+      (controlValues.syncAxes ?? DEFAULT_SYNC_AXES) !== DEFAULT_SYNC_AXES ||
+      (controlValues.numBuckets ?? DEFAULT_NUM_BUCKETS) !== DEFAULT_NUM_BUCKETS
+    const handleControlValueChange = useCallback(
+      (key, value) => setControlValues((prev) => ({ ...prev, [key]: value })),
+      []
+    )
 
     const path = useMemo(
       () => ['pages', 'data', currentPage, 'charts', index],
@@ -201,13 +245,12 @@ const DashboardItem = memo(
         sx={[
           styles.paper,
           isMaximized && { p: 0 },
-          editLayoutMode && !isMaximized && { p: 1.5, borderRadius: 5 },
+          editLayoutMode && !isMaximized && { p: 1.5 },
           (chartToolsOpen || filterOpen || colorChangeOpen) && {
             outline: 'none',
             borderColor: '#9ecaed',
             boxShadow: '0 0 10px #9ecaed',
             border: '3px solid #dadada',
-            borderRadius: '7px',
           },
         ]}
         elevation={editLayoutMode && !isMaximized ? 24 : 5}
@@ -221,7 +264,17 @@ const DashboardItem = memo(
               chartType,
               defaultToZero,
               showNA,
+              hasControls,
+              controlsModified,
             }}
+            controlsVisible={showControls}
+            onToggleControls={() =>
+              setControls(({ open, saved }) => ({
+                open: !open,
+                saved: isMaximized ? !open : saved,
+                isMaximized,
+              }))
+            }
             numFilters={numActiveStatFilters + numGroupingFilters}
             onOpenFilter={handleOpenFilter}
             onOpenColorChange={handleOpenColorChange}
@@ -236,13 +289,19 @@ const DashboardItem = memo(
         {vizType === 'groupedOutput' ? (
           chartObj?.stats && (
             <Suspense fallback={<CircularProgress sx={styles.loader} />}>
-              <DashboardChart {...{ chartObj, path }} />
+              <DashboardChart
+                {...{ chartObj, path, showControls, controlValues }}
+                onControlValueChange={handleControlValueChange}
+              />
             </Suspense>
           )
         ) : vizType === 'map' && mapExists ? (
           <Map mapId={chartObj?.mapId} />
         ) : vizType === 'globalOutput' ? (
-          <DashboardGlobalOutput {...{ chartObj, path }} />
+          <DashboardGlobalOutput
+            {...{ chartObj, path, showControls, controlValues }}
+            onControlValueChange={handleControlValueChange}
+          />
         ) : null}
       </Paper>
     )
@@ -685,6 +744,15 @@ const Dashboard = () => {
                   onResizeStop={handleResizeStop}
                 >
                   {renderedItems.map(({ index, chartObj, key, layoutItem }) => {
+                    const borderRadius = getCardRadius({
+                      editLayoutMode,
+                      isMaximized: R.propOr(false, 'maximized')(chartObj),
+                      isHighlighted: [
+                        chartToolsIndex,
+                        filterIndex,
+                        colorChangeIndex,
+                      ].includes(index),
+                    })
                     return (
                       <Box
                         key={key}
@@ -701,6 +769,7 @@ const Dashboard = () => {
                           minHeight: 0,
                           minWidth: 0,
                           overflow: 'hidden',
+                          borderRadius,
                         }}
                       >
                         {chartObj != null && (

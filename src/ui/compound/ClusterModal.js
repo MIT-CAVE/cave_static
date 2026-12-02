@@ -15,7 +15,7 @@ import TablePagination from '@mui/material/TablePagination'
 import TableRow from '@mui/material/TableRow'
 import PropTypes from 'prop-types'
 import * as R from 'ramda'
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { MdClose } from 'react-icons/md'
 import { useDispatch, useSelector } from 'react-redux'
 
@@ -28,7 +28,7 @@ import {
   selectNodeClustersAtZoomFunc,
   selectSync,
 } from '../../data/selectors'
-import { useRichText } from '../../utils/hooks'
+import { useModalClickAway, useRichText } from '../../utils/hooks'
 import { resolveRichText } from '../../utils/richText'
 
 import { includesPath } from '../../utils'
@@ -104,7 +104,9 @@ const ClusterModal = ({
   const isMobile = useMediaQuery('(max-width: 768px)')
   const sync = useSelector(selectSync)
   const dispatch = useDispatch()
-  const handleClose = () => {
+  const modalRef = useRef(null)
+
+  const handleClose = useCallback(() => {
     dispatch(
       mutateLocal({
         path: ['panes', 'paneState', 'center'],
@@ -112,7 +114,12 @@ const ClusterModal = ({
         sync: !includesPath(R.values(sync), ['panes', 'paneState', 'center']),
       })
     )
-  }
+  }, [dispatch, sync])
+
+  const handleModalClose = useModalClickAway({
+    modalRef,
+    onClose: handleClose,
+  })
 
   const groupedNodesAtZoom = useSelector(selectNodeClustersAtZoomFunc)
   const targetCluster = R.find(
@@ -284,11 +291,12 @@ const ClusterModal = ({
 
   return (
     <Modal
+      ref={modalRef}
       disablePortal={!isMobile}
       disableEnforceFocus
       disableAutoFocus
       open
-      onClose={handleClose}
+      onClose={handleModalClose}
       {...props}
     >
       <Box sx={[styles.modal, isMobile && styles.mobileModal]}>

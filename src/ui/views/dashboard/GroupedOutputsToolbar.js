@@ -17,6 +17,7 @@ import {
   selectMergedStatGroupings,
   selectGroupedOutputsData,
 } from '../../../data/selectors'
+import { SORTABLE_CHART_TYPES } from '../../../utils/constants'
 import {
   chartAggrFunc,
   chartOption,
@@ -27,6 +28,7 @@ import {
   distributionYAxes,
 } from '../../../utils/enums'
 import { useChartRichText } from '../../../utils/hooks'
+import { getMixedChartType } from '../../../utils/mixedChartTypes'
 
 import { Select, SelectAccordion, SelectAccordionList } from '../../compound'
 
@@ -231,6 +233,8 @@ const GroupedOutputsToolbar = ({ index }) => {
   const getStatName = (stat) =>
     getGroupLabelFn(allowedStats, [chartObj.dataset, stat])
 
+  const getStatHelp = (stat) => allowedStats?.[chartObj.dataset]?.[stat]?.help
+
   const removeExtraLevels = (obj) => {
     if (!R.has(obj.chartType, chartMaxGrouping)) return obj
 
@@ -307,6 +311,11 @@ const GroupedOutputsToolbar = ({ index }) => {
     updateChartObj(
       R.pipe(
         R.assoc('chartType', value),
+        // The order of the x-axis can only be changed with `Sort By`
+        R.unless(
+          R.always(SORTABLE_CHART_TYPES.includes(value)),
+          R.dissoc('xAxisOrder')
+        ),
         R.when(R.always(statUsesChanged), R.dissoc('stats')),
         removeExtraLevels
       )(chartObj)
@@ -325,8 +334,14 @@ const GroupedOutputsToolbar = ({ index }) => {
     updateChartObj(R.assoc('distributionVariant', value, chartObj))
   }
 
-  const handleSelectMixedVariant = (variant) => (value) => {
-    updateChartObj(R.assoc(`${variant}Variant`, value, chartObj))
+  const handleSelectMixedChartType = (side) => (value) => {
+    updateChartObj(
+      R.pipe(
+        R.assocPath(['chartOptions', `${side}ChartType`], value),
+        // Replaces the option of charts edited before
+        R.dissoc(`${side}Variant`)
+      )(chartObj)
+    )
   }
 
   const handleChangeDataset = (value) => {
@@ -385,6 +400,7 @@ const GroupedOutputsToolbar = ({ index }) => {
       optionsList={statNames}
       getLabel={getStatName}
       richText={isStatRich}
+      getHelp={getStatHelp}
       onSelect={(value) => {
         updateChartObj(
           R.assoc(
@@ -413,6 +429,7 @@ const GroupedOutputsToolbar = ({ index }) => {
           optionsList={statNames}
           getLabel={getStatName}
           richText={isStatRich}
+          getHelp={getStatHelp}
           onSelect={(newVal) => {
             if (R.equals(value, newVal)) {
               handleDeleteStatistic(index)
@@ -442,6 +459,7 @@ const GroupedOutputsToolbar = ({ index }) => {
         disabled={isDatasetNotSelected}
         getLabel={getStatName}
         richText={isStatRich}
+        getHelp={getStatHelp}
         value={statId || ' '}
         optionsList={statId ? statNames : unusedOptions}
         onSelect={(value) => {
@@ -543,6 +561,7 @@ const GroupedOutputsToolbar = ({ index }) => {
           optionsList={statNames}
           getLabel={getStatName}
           richText={isStatRich}
+          getHelp={getStatHelp}
           onSelect={(value) =>
             updateChartObj(
               R.assocPath(['stats', index, 'statIdDivisor'], value, chartObj)
@@ -599,9 +618,9 @@ const GroupedOutputsToolbar = ({ index }) => {
           key={variant}
           fullWidth
           sx={styles.item}
-          value={R.propOr('line', `${variant}Variant`, chartObj)}
+          value={getMixedChartType(chartObj, variant)}
           optionsList={MIXED_VARIANTS}
-          onSelect={handleSelectMixedVariant(variant)}
+          onSelect={handleSelectMixedChartType(variant)}
         />
       ),
     ['left', 'right']

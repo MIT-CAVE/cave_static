@@ -15,6 +15,7 @@ import {
   MIN_BEARING,
   MAX_BEARING,
   MAX_MEMOIZED_CHARTS,
+  GRADIENT_FORMAT_KEY_PATHS,
   NUMBER_FORMAT_KEY_PATHS,
   ICON_RESOLUTION,
   DEFAULT_MAP_PROJECTION_OBJECTS,
@@ -579,7 +580,10 @@ export const selectNumberFormatPropsFn = createSelector(
   selectNumberFormat,
   (numberFormat) => (prop) => ({
     ...numberFormat,
-    ...pickPaths(NUMBER_FORMAT_KEY_PATHS, prop),
+    ...pickPaths(
+      [...NUMBER_FORMAT_KEY_PATHS, ...GRADIENT_FORMAT_KEY_PATHS],
+      prop
+    ),
   })
 )
 
@@ -589,13 +593,17 @@ export const selectLegendNumberFormatFunc = createSelector(
     const numberFormat = numberFormatPropsFn(prop)
     return {
       ...numberFormat,
-      // Formatting hierarchy: `props.*gradient.<key>` -> `settings.defaults.*gradient<key>` -> `props.<key>` -> `settings.defaults.<key>`
+      // Formatting hierarchy: `props.*gradient.<key>` -> `props.<key>` -> `settings.defaults.<key>`
       ...{
-        precision: numberFormat.gradient?.precision || numberFormat.precision,
+        // `0` is a valid precision, so `??` is used instead of `||`
+        precision: numberFormat.gradient?.precision ?? numberFormat.precision,
         notation: numberFormat.gradient?.notation || numberFormat.notation,
         notationDisplay:
           numberFormat.gradient?.notationDisplay ||
           numberFormat.notationDisplay,
+        // `false` is a valid override, so `??` is used instead of `||`
+        trailingZeros:
+          numberFormat.gradient?.trailingZeros ?? numberFormat.trailingZeros,
       },
     }
   }
@@ -1978,22 +1986,23 @@ export const selectChartColors = createSelector(
   }
 )
 
+// Filterable stats by dataset: `{ [dataset]: { [statId]: stat } }`
 export const selectFilterableStats = createSelector(
   [selectGroupedOutputTypes, selectGroupedOutputsData],
   (groupedOutputTypes, datasets) => {
     if (!groupedOutputTypes) return {}
     const result = {}
     for (const [dataset, group] of Object.entries(groupedOutputTypes)) {
-      if (group && typeof group === 'object') {
-        for (const [key, statObj] of Object.entries(group)) {
-          if (statObj?.allowFiltering !== false) {
-            // The `richText` of the stat, or else of its dataset
-            const richText = statObj?.richText ?? datasets?.[dataset]?.richText
-            result[key] = {
-              ...statObj,
-              type: 'num',
-              ...(richText != null && { richText }),
-            }
+      if (!group || typeof group !== 'object') continue
+      result[dataset] = {}
+      for (const [key, statObj] of Object.entries(group)) {
+        if (statObj?.allowFiltering !== false) {
+          // The `richText` of the stat, or else of its dataset
+          const richText = statObj?.richText ?? datasets?.[dataset]?.richText
+          result[dataset][key] = {
+            ...statObj,
+            type: 'num',
+            ...(richText != null && { richText }),
           }
         }
       }
@@ -2153,8 +2162,8 @@ export const selectMemoizedChartFunc = createSafeDeepEqualSelector(
         // Calculates stat values without applying mergeFunc
         const calculatedStats = statObjs.map((stat) => {
           // Add the aggregationGroupingLevel to the groupBys
-          let finalGroupBy = []
-          let statParentLengths = []
+          let finalGroupBy
+          let statParentLengths
           if ('aggregationGroupingLevel' in stat) {
             const category = categoryFunc(
               stat.aggregationGroupingId,

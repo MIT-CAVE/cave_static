@@ -11,7 +11,7 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import * as R from 'ramda'
-import { useCallback, useContext, useMemo } from 'react'
+import { useCallback, useContext, useMemo, useRef } from 'react'
 import { MdGpsFixed, MdMap, MdClose } from 'react-icons/md'
 import { PiPerspective } from 'react-icons/pi'
 import { useSelector, useDispatch } from 'react-redux'
@@ -26,7 +26,11 @@ import {
   selectMapProjectionOptionsFunc,
   selectMapRichText,
 } from '../../../data/selectors'
-import { useMutateStateWithSync, useRichText } from '../../../utils/hooks'
+import {
+  useModalClickAway,
+  useMutateStateWithSync,
+  useRichText,
+} from '../../../utils/hooks'
 
 import { FetchedIcon, RichLabel } from '../../compound'
 
@@ -116,16 +120,19 @@ const ListModal = ({
   onClose,
   onSelect,
 }) => {
+  const modalRef = useRef(null)
+  const handleClose = useModalClickAway({ modalRef, onClose })
   const isMobile = useMediaQuery('(max-width: 768px)')
 
   return (
     <Modal
+      ref={modalRef}
       open
       disablePortal={!isMobile}
       disableAutoFocus
       disableEnforceFocus
       sx={[styles.modal, isMobile && styles.mobileModal]}
-      {...{ onClose }}
+      onClose={handleClose}
     >
       <Box sx={[styles.listPaper, isMobile && styles.mobileListPaper]}>
         <Box sx={styles.flexSpaceBetween}>
