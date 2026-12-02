@@ -31,6 +31,7 @@ import {
 import StopMenu, {
   NEW_STOP_HIGHLIGHT_ANIMATION,
   getNewStopHighlightSx,
+  scrollWithinParent,
 } from './StopMenu'
 
 import { selectLegendNumberFormatFunc } from '../../../data/selectors'
@@ -260,11 +261,7 @@ const NumericalSizeLegend = ({
 
   // Keep the selected stop visible (e.g. a newly added one)
   const scrollIntoViewRef = useCallback((element) => {
-    element?.scrollIntoView?.({
-      behavior: 'smooth',
-      block: 'nearest',
-      inline: 'center',
-    })
+    scrollWithinParent(element, 'x', 'center')
   }, [])
 
   const selectedDataIndex = dataIndices[sizeSliderProps.key]
