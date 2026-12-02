@@ -269,10 +269,10 @@ export const NUMBER_FORMAT_KEY_PATHS = [
   'unit',
   'unitPlacement',
   'fallbackValue',
-  'yAxisPrecision',
-  'yAxisTrailingZeros',
-  'yAxisNotation',
-  'yAxisNotationDisplay',
+  ['yAxis', 'precision'],
+  ['yAxis', 'trailingZeros'],
+  ['yAxis', 'notation'],
+  ['yAxis', 'notationDisplay'],
 ]
 
 // Number format options that can only be set on a prop (not in `settings.defaults`)
