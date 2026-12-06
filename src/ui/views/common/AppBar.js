@@ -9,7 +9,7 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import * as R from 'ramda'
-import { memo, useCallback, useRef, useState, useEffect } from 'react'
+import { Fragment, memo, useCallback, useRef, useState, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 
 import { sendCommand } from '../../../data/data'
@@ -488,20 +488,24 @@ const AppBar = ({
     >
       {isMobile && anyDraggableDocked && <DockBar />}
       {mobileExpanded && mobileGroups ? (
-        mobileGroups.map((group) =>
-          R.isEmpty(group.items) ? null : (
-            <Tabs
-              key={group.key}
-              sx={[styles.navSection, styles.mobileNavSection]}
-              value={false}
-              orientation="vertical"
-              variant="fullWidth"
-              aria-label={`${group.key} app bar`}
-            >
-              {mapAppBarItems(group.items, group)}
-            </Tabs>
-          )
-        )
+        mobileGroups
+          .filter((group) => !R.isEmpty(group.items))
+          .map((group, index) => (
+            <Fragment key={group.key}>
+              {index > 0 && (
+                <Divider sx={[styles.divider, { flexShrink: 0 }]} />
+              )}
+              <Tabs
+                sx={[styles.navSection, styles.mobileNavSection]}
+                value={false}
+                orientation="vertical"
+                variant="fullWidth"
+                aria-label={`${group.key} app bar`}
+              >
+                {mapAppBarItems(group.items, group)}
+              </Tabs>
+            </Fragment>
+          ))
       ) : (
         <>
           <Tabs
