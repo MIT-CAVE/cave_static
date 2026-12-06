@@ -382,6 +382,7 @@ const AppBar = ({
   pin,
   side,
   source,
+  mobileGroups,
   mobileExpanded = false,
   onMobileItemSelected,
 }) => {
@@ -436,7 +437,7 @@ const AppBar = ({
   )
 
   const changePane = useMutateState(
-    (pane) => ({
+    ({ pane, open, pin, side }) => ({
       path: ['panes', 'paneState', side],
       value: {
         pin, // Preserves state of a pinned pane
@@ -444,34 +445,36 @@ const AppBar = ({
       },
       sync: !includesPath(R.values(sync), ['panes', 'paneState', side]),
     }),
-    [sync, open, pin, side]
+    [sync]
   )
 
-  const mapAppBarItems = R.pipe(
-    R.mapObjIndexed((obj, key) =>
-      getAppBarItem({
-        key,
-        pin,
-        obj,
-        currentPage,
-        openModal,
-        changePane,
-        sync,
-        loading,
-        dispatch,
-        // Use the item name, then the linked pane name, otherwise the item key
-        label:
-          R.propOr('', 'name', obj) || R.pathOr(key, [key, 'name'], panesData),
-        placement: side === 'right' ? 'left' : 'right',
-        onMobileItemSelected,
-        mobileExpanded,
-        side,
-        pages,
-        panesData,
-      })
-    ),
-    R.values
-  )
+  const mapAppBarItems = (items, state = { open, pin, side }) =>
+    R.pipe(
+      R.mapObjIndexed((obj, key) =>
+        getAppBarItem({
+          key,
+          pin: state.pin,
+          obj,
+          currentPage,
+          openModal,
+          changePane: (pane) => changePane({ ...state, pane }),
+          sync,
+          loading,
+          dispatch,
+          // Use the item name, then the linked pane name, otherwise the item key
+          label:
+            R.propOr('', 'name', obj) ||
+            R.pathOr(key, [key, 'name'], panesData),
+          placement: state.side === 'right' ? 'left' : 'right',
+          onMobileItemSelected,
+          mobileExpanded,
+          side: state.side,
+          pages,
+          panesData,
+        })
+      ),
+      R.values
+    )(items)
   const capitalizedSide = R.replace(source[0], R.toUpper(source[0]), source)
   const lowerKey = `lower${capitalizedSide}`
   const upperKey = `upper${capitalizedSide}`
@@ -484,39 +487,58 @@ const AppBar = ({
       ]}
     >
       {isMobile && anyDraggableDocked && <DockBar />}
-      <Tabs
-        sx={[
-          styles.navSection,
-          { flexGrow: 1 },
-          mobileExpanded && styles.mobileNavSection,
-          side === 'right' && {
-            '.MuiTabs-indicator': {
-              left: 0,
-            },
-          },
-        ]}
-        value={isMobile ? false : getValue(upperKey)}
-        orientation="vertical"
-        variant="fullWidth"
-        aria-label="Upper App Bar"
-      >
-        {/* Upper Bar */}
-        {mapAppBarItems(R.propOr({}, upperKey, appBar))}
-      </Tabs>
+      {mobileExpanded && mobileGroups ? (
+        mobileGroups.map((group) =>
+          R.isEmpty(group.items) ? null : (
+            <Tabs
+              key={group.key}
+              sx={[styles.navSection, styles.mobileNavSection]}
+              value={false}
+              orientation="vertical"
+              variant="fullWidth"
+              aria-label={`${group.key} app bar`}
+            >
+              {mapAppBarItems(group.items, group)}
+            </Tabs>
+          )
+        )
+      ) : (
+        <>
+          <Tabs
+            sx={[
+              styles.navSection,
+              { flexGrow: 1 },
+              mobileExpanded && styles.mobileNavSection,
+              side === 'right' && {
+                '.MuiTabs-indicator': {
+                  left: 0,
+                },
+              },
+            ]}
+            value={isMobile ? false : getValue(upperKey)}
+            orientation="vertical"
+            variant="fullWidth"
+            aria-label="Upper App Bar"
+          >
+            {/* Upper Bar */}
+            {mapAppBarItems(R.propOr({}, upperKey, appBar))}
+          </Tabs>
 
-      {/* Lower Bar */}
-      {!R.isEmpty(R.propOr({}, lowerKey, appBar)) && (
-        <Divider sx={styles.divider} />
+          {/* Lower Bar */}
+          {!R.isEmpty(R.propOr({}, lowerKey, appBar)) && (
+            <Divider sx={styles.divider} />
+          )}
+          <Tabs
+            sx={[styles.navSection, mobileExpanded && styles.mobileNavSection]}
+            value={isMobile ? false : getValue(lowerKey)}
+            orientation="vertical"
+            variant="fullWidth"
+            aria-label="Lower App Bar"
+          >
+            {mapAppBarItems(R.propOr({}, lowerKey, appBar))}
+          </Tabs>
+        </>
       )}
-      <Tabs
-        sx={[styles.navSection, mobileExpanded && styles.mobileNavSection]}
-        value={isMobile ? false : getValue(lowerKey)}
-        orientation="vertical"
-        variant="fullWidth"
-        aria-label="Lower App Bar"
-      >
-        {mapAppBarItems(R.propOr({}, lowerKey, appBar))}
-      </Tabs>
     </Box>
   )
 }

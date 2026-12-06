@@ -150,7 +150,7 @@ const SessionPane = () => (
 )
 
 const App = () => {
-  const [mobileAppBarSide, setMobileAppBarSide] = useState(null)
+  const [isMobileAppBarOpen, setIsMobileAppBarOpen] = useState(false)
   const dispatch = useDispatch()
   // The element `BaseModal`s are portaled into (see `ModalContainerContext`)
   const [workspace, setWorkspace] = useState(null)
@@ -229,10 +229,9 @@ const App = () => {
       <ThemeProvider theme={caveTheme}>
         <Box sx={styles.root}>
           <LeftAppBar
-            isLeftAppBarOpenMobile={mobileAppBarSide === 'left'}
-            isAppBarOpenMobile={mobileAppBarSide !== null}
-            onOpenAppBarMobile={() => setMobileAppBarSide('left')}
-            onCloseAppBarMobile={() => setMobileAppBarSide(null)}
+            isAppBarOpenMobile={isMobileAppBarOpen}
+            onOpenAppBarMobile={() => setIsMobileAppBarOpen(true)}
+            onCloseAppBarMobile={() => setIsMobileAppBarOpen(false)}
           />
           <LocalizationProvider dateAdapter={AdapterDayjs}>
             <Box sx={styles.page}>
@@ -246,8 +245,10 @@ const App = () => {
                     <Box sx={styles.content}>
                       <Dashboard />
                     </Box>
-                    <Panes onBackToAppBar={setMobileAppBarSide} />
-                    <AppModal onBackToAppBar={setMobileAppBarSide} />
+                    <Panes onBackToAppBar={() => setIsMobileAppBarOpen(true)} />
+                    <AppModal
+                      onBackToAppBar={() => setIsMobileAppBarOpen(true)}
+                    />
                     <OverlayContainerContext value={overlay}>
                       <Draggables />
                     </OverlayContainerContext>
@@ -257,10 +258,9 @@ const App = () => {
             </Box>
           </LocalizationProvider>
           <RightAppBar
-            isRightAppBarOpenMobile={mobileAppBarSide === 'right'}
-            isAppBarOpenMobile={mobileAppBarSide !== null}
-            onOpenAppBarMobile={() => setMobileAppBarSide('right')}
-            onCloseAppBarMobile={() => setMobileAppBarSide(null)}
+            isAppBarOpenMobile={isMobileAppBarOpen}
+            onOpenAppBarMobile={() => setIsMobileAppBarOpen(true)}
+            onCloseAppBarMobile={() => setIsMobileAppBarOpen(false)}
           />
         </Box>
         <VirtualKeyboard />
