@@ -465,7 +465,11 @@ const AppBar = ({
           label:
             R.propOr('', 'name', obj) ||
             R.pathOr(key, [key, 'name'], panesData),
-          placement: state.side === 'right' ? 'left' : 'right',
+          placement: mobileExpanded
+            ? 'top'
+            : state.side === 'right'
+              ? 'left'
+              : 'right',
           onMobileItemSelected,
           mobileExpanded,
           side: state.side,
