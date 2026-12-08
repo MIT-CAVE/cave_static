@@ -539,7 +539,7 @@ export const getOptimalGridSize = (
       ? maxDimRow > 0 && maxDimColumn > 0
         ? // Some `column`s/`row`s are specified in the layout
           [maxDimRow, maxDimColumn]
-        : maxDimRow < 1 && maxDimRow < 1
+        : maxDimRow < 1 && maxDimColumn < 1
           ? // No `column` or `row` spec was found in the layout
             [Math.ceil(closestSquare), Math.floor(closestSquare)]
           : maxDimRow < 1
