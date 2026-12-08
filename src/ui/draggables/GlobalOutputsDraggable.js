@@ -52,7 +52,6 @@ const GlobalOutputsDraggable = () => {
     () => ({
       type: layoutType.GRID,
       numRows: Math.ceil(R.keys(globalOutputs).length / 3),
-      minColumnWidth: 'min-content',
       style: R.when(
         R.always(draggable.showDragHandle),
         R.assoc(
