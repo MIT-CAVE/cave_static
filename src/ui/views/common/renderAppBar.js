@@ -55,8 +55,8 @@ const styles = {
     zIndex: 1301,
     width: 36,
     height: 72,
-    bgcolor: '#fff',
-    color: '#333',
+    bgcolor: 'grey.800',
+    color: '#fff',
     boxShadow: 2,
     '&:hover': {
       bgcolor: 'grey.200',
