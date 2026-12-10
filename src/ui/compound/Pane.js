@@ -84,7 +84,7 @@ const styles = {
     color: '#fff',
     boxShadow: 2,
     '&:hover': {
-      bgcolor: 'grey.200',
+      bgcolor: 'grey.900',
     },
   },
 }
