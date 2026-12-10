@@ -148,5 +148,18 @@ export const AllContainers = {
     await expect(untitled.left).toBeCloseTo(vertical.left, 0)
     await expect(untitled.right).toBeCloseTo(vertical.right, 0)
     await expect(untitled.top).toBeCloseTo(vertical.left, 0)
+    // Horizontal keeps the same gap to the right of the prop
+    const horizontal = getInsets(canvas.getByTestId('horizontal-nohelp'))
+    await expect(horizontal.right).toBeCloseTo(vertical.right, 0)
+    // Inline help buttons sit at the same distance from the container's edge
+    const helpGap = (type) => {
+      const wrapper = canvas.getByTestId(`${type}-help`)
+      const button = within(wrapper).getByRole('button', { name: 'info' })
+      return (
+        wrapper.firstElementChild.getBoundingClientRect().right -
+        button.getBoundingClientRect().right
+      )
+    }
+    await expect(helpGap('horizontal')).toBeCloseTo(helpGap('untitled'), 0)
   },
 }

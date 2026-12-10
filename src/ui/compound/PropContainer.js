@@ -64,11 +64,9 @@ const Label = ({ text, richText, marquee = true }) => {
 // does), so it never overlaps the content nor reserves space above it. Its
 // row must only be as tall as the content, so that the button stays centered
 // on the prop even when the container is stretched by taller siblings.
-const InlineHelp = ({ title, tooltipContent, richText, sx = [] }) =>
+const InlineHelp = ({ title, tooltipContent, richText }) =>
   tooltipContent ? (
-    <Grid
-      sx={[{ alignSelf: 'center', flexShrink: 0, pl: 0.5 }, ...forceArray(sx)]}
-    >
+    <Grid sx={{ alignSelf: 'center', flexShrink: 0, pl: 0.5 }}>
       <HelpTooltip {...{ title, richText }} content={tooltipContent} />
     </Grid>
   ) : null
@@ -183,6 +181,9 @@ const HorizontalContainer = ({
           {
             alignItems: 'center',
             alignContent: 'start',
+            // Same side paddings as the vertical/untitled containers: 16px
+            // to the title and the prop, 8px to an inline help button
+            px: 1,
             py: FIELD_HEADROOM,
             overflow: 'auto',
           },
@@ -191,14 +192,17 @@ const HorizontalContainer = ({
             : rowPlacementStyles[alignment],
         ]}
       >
-        <Grid size="grow" sx={{ minWidth: '5ch', pl: 1 }}>
+        <Grid size="grow" sx={{ minWidth: '5ch', px: 1 }}>
           <PropHeader {...{ title, subtitle, marquee, unit, richText }} />
         </Grid>
         {/* A flex column, so that a prop `placement` can move the prop */}
-        <Grid size={7.5} sx={{ display: 'flex', flexDirection: 'column' }}>
+        <Grid
+          size={7.5}
+          sx={{ display: 'flex', flexDirection: 'column', pr: 1 }}
+        >
           {children}
         </Grid>
-        <InlineHelp {...{ title, tooltipContent, richText }} sx={{ pr: 0.5 }} />
+        <InlineHelp {...{ title, tooltipContent, richText }} />
       </Grid>
     </BaseContainer>
   )
