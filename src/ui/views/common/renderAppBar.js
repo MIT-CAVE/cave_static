@@ -91,7 +91,12 @@ const getMobileGroups = (
 }
 
 const LeftAppBar = memo(
-  ({ isAppBarOpenMobile, onOpenAppBarMobile, onCloseAppBarMobile, isChartModalOpen }) => {
+  ({
+    isAppBarOpenMobile,
+    onOpenAppBarMobile,
+    onCloseAppBarMobile,
+    isChartModalOpen,
+  }) => {
     const leftBar = useSelector(selectLeftAppBarDisplay)
     const leftGroupedAppBar = useSelector(selectLeftGroupedAppBar)
     const leftOpen = useSelector(selectLeftOpenPane)
@@ -172,7 +177,12 @@ const LeftAppBar = memo(
 LeftAppBar.displayName = 'LeftAppBar'
 
 const RightAppBar = memo(
-  ({ isAppBarOpenMobile, onOpenAppBarMobile, onCloseAppBarMobile, isChartModalOpen }) => {
+  ({
+    isAppBarOpenMobile,
+    onOpenAppBarMobile,
+    onCloseAppBarMobile,
+    isChartModalOpen,
+  }) => {
     const rightBar = useSelector(selectRightAppBarDisplay)
     const rightGroupedAppBar = useSelector(selectRightGroupedAppBar)
     const rightOpen = useSelector(selectRightOpenPane)

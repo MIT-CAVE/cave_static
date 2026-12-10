@@ -9,9 +9,8 @@ import { createContext, useContext, useEffect, useRef } from 'react'
 import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
 import { useSelector } from 'react-redux'
 
-import { useModalClickAway } from '../../../utils/hooks'
-
 import { selectMirrorMode } from '../../../data/selectors'
+import { useModalClickAway } from '../../../utils/hooks'
 
 // The element modals are portaled into. App.js provides its `workspace` box
 // (below `DockBar`). Without a provider (e.g., stories) modals use the default
