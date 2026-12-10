@@ -6,7 +6,7 @@ import OverflowText from './OverflowText'
 import RichLabel from './RichLabel'
 
 import { PROP_MIN_WIDTH } from '../../utils/constants'
-import { propContainer } from '../../utils/enums'
+import { propContainer, propPlacements } from '../../utils/enums'
 
 import { forceArray } from '../../utils'
 
@@ -72,6 +72,27 @@ const InlineHelp = ({ title, tooltipContent, richText, sx = [] }) =>
       <HelpTooltip {...{ title, richText }} content={tooltipContent} />
     </Grid>
   ) : null
+
+// Vertical part of a prop `placement` (`start`, `center` or `end`), if any.
+// The prop moves itself within its row (auto margins), but a row that hosts an
+// inline help button stays as tall as the prop, so the container moves the
+// whole row instead and the button stays centered on the prop.
+const getVerticalPlacement = (placement) =>
+  placement == null
+    ? undefined
+    : placement.startsWith('top')
+      ? 'start'
+      : placement.startsWith('bottom')
+        ? 'end'
+        : 'center'
+
+// Moves a content row within a flex column container, whatever the
+// container's own `justifyContent`
+const rowPlacementStyles = {
+  start: { mb: 'auto' },
+  center: { my: 'auto' },
+  end: { mt: 'auto' },
+}
 
 // Room for what sits above an outlined field's border (floating label,
 // keyboard toggler), which would otherwise be clipped or stick out
@@ -143,29 +164,45 @@ const HorizontalContainer = ({
   tooltipContent,
   unit,
   richText,
+  placement,
   children,
   ...props
-}) => (
-  <BaseContainer {...{ title, tooltipContent, richText, ...props }} inlineHelp>
-    <Grid
-      container
-      wrap="nowrap"
-      sx={{
-        alignItems: 'center',
-        alignContent: 'start',
-        py: FIELD_HEADROOM,
-        overflow: 'auto',
-        height: '100%',
-      }}
+}) => {
+  // The cells stay centered on each other. By default, the row fills the
+  // container, which centers them; with a `placement`, the row moves instead.
+  const alignment = getVerticalPlacement(placement)
+  return (
+    <BaseContainer
+      {...{ title, tooltipContent, richText, ...props }}
+      inlineHelp
     >
-      <Grid size="grow" sx={{ minWidth: '5ch', pl: 1 }}>
-        <PropHeader {...{ title, subtitle, marquee, unit, richText }} />
+      <Grid
+        container
+        wrap="nowrap"
+        sx={[
+          {
+            alignItems: 'center',
+            alignContent: 'start',
+            py: FIELD_HEADROOM,
+            overflow: 'auto',
+          },
+          alignment == null
+            ? { height: '100%' }
+            : rowPlacementStyles[alignment],
+        ]}
+      >
+        <Grid size="grow" sx={{ minWidth: '5ch', pl: 1 }}>
+          <PropHeader {...{ title, subtitle, marquee, unit, richText }} />
+        </Grid>
+        {/* A flex column, so that a prop `placement` can move the prop */}
+        <Grid size={7.5} sx={{ display: 'flex', flexDirection: 'column' }}>
+          {children}
+        </Grid>
+        <InlineHelp {...{ title, tooltipContent, richText }} sx={{ pr: 0.5 }} />
       </Grid>
-      <Grid size={7.5}>{children}</Grid>
-      <InlineHelp {...{ title, tooltipContent, richText }} sx={{ pr: 0.5 }} />
-    </Grid>
-  </BaseContainer>
-)
+    </BaseContainer>
+  )
+}
 
 const VerticalContainer = ({
   title,
@@ -217,6 +254,7 @@ const UntitledContainer = ({
   title,
   tooltipContent,
   richText,
+  placement,
   sx = [],
   children,
   ...props
@@ -226,7 +264,11 @@ const UntitledContainer = ({
     inlineHelp
     sx={[{ p: 1, justifyContent: 'start' }, ...forceArray(sx)]}
   >
-    <Grid container wrap="nowrap">
+    <Grid
+      container
+      wrap="nowrap"
+      sx={rowPlacementStyles[getVerticalPlacement(placement) ?? 'start']}
+    >
       <Grid
         container
         size="grow"
@@ -243,6 +285,7 @@ const MinimalContainer = ({
   title,
   tooltipContent,
   richText,
+  placement,
   style,
   children,
 }) => (
@@ -259,8 +302,23 @@ const MinimalContainer = ({
     ]}
   >
     {tooltipContent ? (
-      <Box sx={{ display: 'flex' }}>
-        <Box sx={{ flex: '1 1 0', minWidth: 0 }}>{children}</Box>
+      <Box
+        sx={[
+          { display: 'flex' },
+          rowPlacementStyles[getVerticalPlacement(placement) ?? 'start'],
+        ]}
+      >
+        {/* A flex column, so that a prop `placement` can move the prop */}
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            flex: '1 1 0',
+            minWidth: 0,
+          }}
+        >
+          {children}
+        </Box>
         <InlineHelp {...{ title, tooltipContent, richText }} />
       </Box>
     ) : (
@@ -277,6 +335,7 @@ const PropContainer = ({
   tooltipContent,
   unit,
   richText,
+  placement,
   elevation,
   style,
   sx = [],
@@ -301,6 +360,14 @@ const PropContainer = ({
                   }
   if (LayoutContainer == null) return children
 
+  // Only the containers with an inline help button align their content rows
+  // (vertical containers grow their content area, where the prop moves itself)
+  const hasContentRow = [
+    propContainer.UNTITLED,
+    propContainer.MINIMAL,
+    propContainer.HORIZONTAL,
+  ].includes(type)
+
   return (
     <LayoutContainer
       {...{
@@ -313,6 +380,7 @@ const PropContainer = ({
         elevation,
         style,
         sx,
+        ...(hasContentRow && { placement }),
         ...props,
       }}
     >
@@ -327,6 +395,7 @@ PropContainer.propTypes = {
   tooltipContent: PropTypes.string,
   unit: PropTypes.string,
   richText: PropTypes.bool,
+  placement: PropTypes.oneOf(Object.values(propPlacements)),
   type: PropTypes.oneOf(Object.values(propContainer)),
   elevation: PropTypes.oneOf([...Array(25).keys()]),
   style: PropTypes.object,

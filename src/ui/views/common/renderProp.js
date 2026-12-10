@@ -200,6 +200,7 @@ export const PropWrapper = ({ prop, children }) => {
       R.prop('help')
     ),
     richText: R.prop('richText'),
+    placement: R.prop('placement'),
     unit: R.propOr(numberFormatDefault.unit, 'unit'),
     type: getContainerFn,
     marquee: R.prop('marquee'),
