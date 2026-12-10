@@ -46,7 +46,7 @@ const styles = {
   mobileExpandedRoot: {
     position: 'fixed',
     inset: 0,
-    zIndex: 1301,
+    zIndex: 1300,
     width: '100vw',
     height: '100vh',
     boxSizing: 'border-box',

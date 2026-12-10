@@ -151,6 +151,7 @@ const SessionPane = () => (
 
 const App = () => {
   const [isMobileAppBarOpen, setIsMobileAppBarOpen] = useState(false)
+  const [isChartModalOpen, setIsChartModalOpen] = useState(false)
   const dispatch = useDispatch()
   // The element `BaseModal`s are portaled into (see `ModalContainerContext`)
   const [workspace, setWorkspace] = useState(null)
@@ -232,6 +233,7 @@ const App = () => {
             isAppBarOpenMobile={isMobileAppBarOpen}
             onOpenAppBarMobile={() => setIsMobileAppBarOpen(true)}
             onCloseAppBarMobile={() => setIsMobileAppBarOpen(false)}
+            isChartModalOpen={isChartModalOpen}
           />
           <LocalizationProvider dateAdapter={AdapterDayjs}>
             <Box sx={styles.page}>
@@ -243,7 +245,7 @@ const App = () => {
                 <Box ref={setWorkspace} sx={styles.workspace}>
                   <ModalContainerContext value={workspace}>
                     <Box sx={styles.content}>
-                      <Dashboard />
+                      <Dashboard setIsChartModalOpen={setIsChartModalOpen} />
                     </Box>
                     <Panes onBackToAppBar={() => setIsMobileAppBarOpen(true)} />
                     <AppModal
@@ -261,6 +263,7 @@ const App = () => {
             isAppBarOpenMobile={isMobileAppBarOpen}
             onOpenAppBarMobile={() => setIsMobileAppBarOpen(true)}
             onCloseAppBarMobile={() => setIsMobileAppBarOpen(false)}
+            isChartModalOpen={isChartModalOpen}
           />
         </Box>
         <VirtualKeyboard />
