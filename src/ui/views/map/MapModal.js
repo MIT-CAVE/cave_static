@@ -12,7 +12,12 @@ import {
 } from '@mui/material'
 import * as R from 'ramda'
 import { useCallback, useContext, useMemo, useRef } from 'react'
-import { MdGpsFixed, MdMap, MdClose } from 'react-icons/md'
+import {
+  MdChevronLeft,
+  MdChevronRight,
+  MdGpsFixed,
+  MdMap,
+} from 'react-icons/md'
 import { PiPerspective } from 'react-icons/pi'
 import { useSelector, useDispatch } from 'react-redux'
 
@@ -22,6 +27,7 @@ import { closeMapModal, viewportUpdate } from '../../../data/local/mapSlice'
 import {
   selectOptionalViewportsFunc,
   selectMapModal,
+  selectMirrorMode,
   selectMapStyleOptions,
   selectMapProjectionOptionsFunc,
   selectMapRichText,
@@ -102,8 +108,18 @@ const styles = {
     minHeight: 56,
   },
   closeButton: {
-    position: 'absolute',
-    right: 20,
+    position: 'fixed',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    zIndex: 1301,
+    width: 36,
+    height: 72,
+    bgcolor: 'grey.800',
+    color: '#fff',
+    boxShadow: 2,
+    '&:hover': {
+      bgcolor: 'grey.200',
+    },
   },
   mobileTitle: {
     flexGrow: 1,
@@ -123,6 +139,7 @@ const ListModal = ({
   const modalRef = useRef(null)
   const handleClose = useModalClickAway({ modalRef, onClose })
   const isMobile = useMediaQuery('(max-width: 768px)')
+  const mirrorMode = useSelector(selectMirrorMode)
 
   return (
     <Modal
@@ -139,10 +156,15 @@ const ListModal = ({
           {isMobile && (
             <IconButton
               aria-label="Back to map"
-              sx={styles.closeButton}
+              sx={[
+                styles.closeButton,
+                mirrorMode
+                  ? { left: 0, borderRadius: '0 36px 36px 0' }
+                  : { right: 0, borderRadius: '36px 0 0 36px' },
+              ]}
               onClick={onClose}
             >
-              <MdClose />
+              {mirrorMode ? <MdChevronRight /> : <MdChevronLeft />}
             </IconButton>
           )}
           <Typography

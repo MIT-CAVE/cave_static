@@ -16,7 +16,7 @@ import TableRow from '@mui/material/TableRow'
 import PropTypes from 'prop-types'
 import * as R from 'ramda'
 import { useCallback, useRef, useState } from 'react'
-import { MdClose } from 'react-icons/md'
+import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
 import { useDispatch, useSelector } from 'react-redux'
 
 import RichLabel from './RichLabel'
@@ -25,6 +25,7 @@ import { mutateLocal } from '../../data/local'
 import {
   selectLocalizedNodeTypes,
   selectMergedNodes,
+  selectMirrorMode,
   selectNodeClustersAtZoomFunc,
   selectSync,
 } from '../../data/selectors'
@@ -81,8 +82,18 @@ const styles = {
     px: 6,
   },
   closeButton: {
-    position: 'absolute',
-    right: 20,
+    position: 'fixed',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    zIndex: 1301,
+    width: 36,
+    height: 72,
+    bgcolor: 'grey.800',
+    color: '#fff',
+    boxShadow: 2,
+    '&:hover': {
+      bgcolor: 'grey.200',
+    },
   },
   title: {
     p: 0.5,
@@ -102,6 +113,7 @@ const ClusterModal = ({
   ...props
 }) => {
   const isMobile = useMediaQuery('(max-width: 768px)')
+  const mirrorMode = useSelector(selectMirrorMode)
   const sync = useSelector(selectSync)
   const dispatch = useDispatch()
   const modalRef = useRef(null)
@@ -304,10 +316,15 @@ const ClusterModal = ({
           {isMobile && (
             <IconButton
               aria-label="Back to previous view"
-              sx={styles.closeButton}
+              sx={[
+                styles.closeButton,
+                mirrorMode
+                  ? { left: 0, borderRadius: '0 36px 36px 0' }
+                  : { right: 0, borderRadius: '36px 0 0 36px' },
+              ]}
               onClick={onBack ?? handleClose}
             >
-              <MdClose />
+              {mirrorMode ? <MdChevronRight /> : <MdChevronLeft />}
             </IconButton>
           )}
           <Typography sx={styles.title} variant="h5">

@@ -6,9 +6,12 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import { createContext, useContext, useEffect, useRef } from 'react'
-import { MdClose } from 'react-icons/md'
+import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
+import { useSelector } from 'react-redux'
 
 import { useModalClickAway } from '../../../utils/hooks'
+
+import { selectMirrorMode } from '../../../data/selectors'
 
 // The element modals are portaled into. App.js provides its `workspace` box
 // (below `DockBar`). Without a provider (e.g., stories) modals use the default
@@ -76,8 +79,18 @@ const styles = {
     px: 6,
   },
   closeButton: {
-    position: 'absolute',
-    right: 20,
+    position: 'fixed',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    zIndex: 1301,
+    width: 36,
+    height: 72,
+    bgcolor: 'grey.800',
+    color: '#fff',
+    boxShadow: 2,
+    '&:hover': {
+      bgcolor: 'grey.200',
+    },
   },
   headerExtra: {
     display: 'flex',
@@ -101,6 +114,7 @@ const BaseModal = ({
     root: { sx: sxRoot, ...rootProps } = {},
     paper: { sx: sxPaper, ...paperProps } = {},
   } = slotProps
+  const mirrorMode = useSelector(selectMirrorMode)
   const modalContainer = useContext(ModalContainerContext)
   const modalRef = useRef(null)
   const isMobile = useMediaQuery('(max-width: 768px)')
@@ -168,10 +182,15 @@ const BaseModal = ({
           {isMobile && (
             <IconButton
               aria-label="Back to previous view"
-              sx={styles.closeButton}
+              sx={[
+                styles.closeButton,
+                mirrorMode
+                  ? { left: 0, borderRadius: '0 36px 36px 0' }
+                  : { right: 0, borderRadius: '36px 0 0 36px' },
+              ]}
               onClick={() => handleClose(null, 'closeButton')}
             >
-              <MdClose />
+              {mirrorMode ? <MdChevronRight /> : <MdChevronLeft />}
             </IconButton>
           )}
           <Typography component="span" variant="h5">
