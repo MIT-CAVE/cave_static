@@ -60,10 +60,28 @@ const Label = ({ text, richText, marquee = true }) => {
   )
 }
 
+// Help button rendered as a trailing cell beside the content (as `PropHead`
+// does), so it never overlaps the content nor reserves space above it. Its
+// row must only be as tall as the content, so that the button stays centered
+// on the prop even when the container is stretched by taller siblings.
+const InlineHelp = ({ title, tooltipContent, richText, sx = [] }) =>
+  tooltipContent ? (
+    <Grid
+      sx={[{ alignSelf: 'center', flexShrink: 0, pl: 0.5 }, ...forceArray(sx)]}
+    >
+      <HelpTooltip {...{ title, richText }} content={tooltipContent} />
+    </Grid>
+  ) : null
+
+// Room for what sits above an outlined field's border (floating label,
+// keyboard toggler), which would otherwise be clipped or stick out
+const FIELD_HEADROOM = 1.25
+
 const BaseContainer = ({
   title,
   tooltipContent,
   richText,
+  inlineHelp = false,
   elevation,
   style,
   sx = [],
@@ -74,7 +92,7 @@ const BaseContainer = ({
     sx={[styles.base, style, ...forceArray(sx)]}
     {...{ elevation, ...props }}
   >
-    {tooltipContent && (
+    {tooltipContent && !inlineHelp && (
       <HelpTooltip
         {...{ title }}
         content={tooltipContent}
@@ -128,13 +146,14 @@ const HorizontalContainer = ({
   children,
   ...props
 }) => (
-  <BaseContainer {...{ title, tooltipContent, richText, ...props }}>
+  <BaseContainer {...{ title, tooltipContent, richText, ...props }} inlineHelp>
     <Grid
       container
+      wrap="nowrap"
       sx={{
         alignItems: 'center',
         alignContent: 'start',
-        mt: tooltipContent ? 3.5 : 0,
+        py: FIELD_HEADROOM,
         overflow: 'auto',
         height: '100%',
       }}
@@ -143,6 +162,7 @@ const HorizontalContainer = ({
         <PropHeader {...{ title, subtitle, marquee, unit, richText }} />
       </Grid>
       <Grid size={7.5}>{children}</Grid>
+      <InlineHelp {...{ title, tooltipContent, richText }} sx={{ pr: 0.5 }} />
     </Grid>
   </BaseContainer>
 )
@@ -191,15 +211,41 @@ const TitledContainer = ({ elevation = 0, sx, ...props }) => (
   />
 )
 
-const UntitledContainer = ({ children, ...props }) => (
-  <BaseContainer {...props}>
-    <Grid container size="grow" sx={{ alignContent: 'start', mt: 3.5 }}>
-      {children}
+// A vertical container without its header: same paddings around the content,
+// but with an inline help button, as there is no header row to host it
+const UntitledContainer = ({
+  title,
+  tooltipContent,
+  richText,
+  sx = [],
+  children,
+  ...props
+}) => (
+  <BaseContainer
+    {...{ title, tooltipContent, richText, ...props }}
+    inlineHelp
+    sx={[{ p: 1, justifyContent: 'start' }, ...forceArray(sx)]}
+  >
+    <Grid container wrap="nowrap">
+      <Grid
+        container
+        size="grow"
+        sx={{ alignItems: 'start', overflow: 'visible', p: 1 }}
+      >
+        {children}
+      </Grid>
+      <InlineHelp {...{ title, tooltipContent, richText }} />
     </Grid>
   </BaseContainer>
 )
 
-const MinimalContainer = ({ style, children }) => (
+const MinimalContainer = ({
+  title,
+  tooltipContent,
+  richText,
+  style,
+  children,
+}) => (
   <Box
     sx={[
       styles.base,
@@ -212,7 +258,14 @@ const MinimalContainer = ({ style, children }) => (
       style,
     ]}
   >
-    {children}
+    {tooltipContent ? (
+      <Box sx={{ display: 'flex' }}>
+        <Box sx={{ flex: '1 1 0', minWidth: 0 }}>{children}</Box>
+        <InlineHelp {...{ title, tooltipContent, richText }} />
+      </Box>
+    ) : (
+      children
+    )}
   </Box>
 )
 

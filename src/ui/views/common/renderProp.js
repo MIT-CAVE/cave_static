@@ -193,7 +193,12 @@ export const PropWrapper = ({ prop, children }) => {
   const containerProps = R.applySpec({
     title: R.converge(R.defaultTo, [R.prop('id'), R.prop('name')]),
     subtitle: R.prop('subtitle'),
-    tooltipContent: R.prop('help'),
+    // Head props render their own help button (see `PropHead`)
+    tooltipContent: R.ifElse(
+      R.propEq(propId.HEAD, 'type'),
+      R.always(undefined),
+      R.prop('help')
+    ),
     richText: R.prop('richText'),
     unit: R.propOr(numberFormatDefault.unit, 'unit'),
     type: getContainerFn,
