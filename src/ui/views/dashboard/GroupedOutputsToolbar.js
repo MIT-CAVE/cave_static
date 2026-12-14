@@ -1,4 +1,4 @@
-import { Box, Grid, Typography } from '@mui/material'
+import { Box, Grid, Typography, useMediaQuery } from '@mui/material'
 import * as R from 'ramda'
 import { memo, Fragment } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
@@ -158,6 +158,9 @@ const GroupedOutputsToolbar = ({ index }) => {
   const chartObj = useSelector((state) => selectChartById(state, index))
   const sync = useSelector(selectSync)
   const { getStatRichText, getGroupingRichText } = useChartRichText()
+  const isMobile = useMediaQuery('(max-width: 768px)')
+
+  const selectedChartType = chartObj.chartType || chartVariant.BAR
 
   const path = ['pages', 'data', currentPage, 'charts', index]
   if (!chartObj) return null
@@ -305,6 +308,8 @@ const GroupedOutputsToolbar = ({ index }) => {
     )(chartObj)
 
   const handleSelectChart = (value) => {
+    if (value === selectedChartType) return
+
     const statUsesChanged =
       chartStatUses[chartObj.chartType] !== chartStatUses[value]
 
@@ -635,11 +640,25 @@ const GroupedOutputsToolbar = ({ index }) => {
 
   return (
     <Box sx={styles.content}>
-      <ChartTypeSelector
-        value={chartObj.chartType}
-        onChange={handleSelectChart}
-        chartOptions={CHART_OPTIONS}
-      />
+      {isMobile ? (
+        <Box sx={styles.row}>
+          <ChartDropdownWrapper sx={styles.field}>
+            <Select
+              labelId="chart-type-label"
+              label="Chart Type"
+              value={selectedChartType}
+              onSelect={handleSelectChart}
+              optionsList={CHART_OPTIONS}
+            />
+          </ChartDropdownWrapper>
+        </Box>
+      ) : (
+        <ChartTypeSelector
+          value={chartObj.chartType}
+          onChange={handleSelectChart}
+          chartOptions={CHART_OPTIONS}
+        />
+      )}
 
       <Box sx={styles.row}>
         <ChartDropdownWrapper sx={styles.field}>
