@@ -6,6 +6,7 @@ import {
   Checkbox,
   TextField,
   Typography,
+  useMediaQuery,
 } from '@mui/material'
 import * as R from 'ramda'
 import { memo, useMemo } from 'react'
@@ -29,7 +30,7 @@ import { SORTABLE_CHART_TYPES } from '../../../utils/constants'
 import { chartOption, chartVariant } from '../../../utils/enums'
 import { labelText, resolveRichText } from '../../../utils/richText'
 
-import { FetchedIcon, RichLabel } from '../../compound'
+import { FetchedIcon, RichLabel, Select } from '../../compound'
 
 import { withIndex, includesPath, addValuesToProps } from '../../../utils'
 
@@ -56,6 +57,20 @@ const styles = {
     width: '64px',
     border: '1px solid rgb(255 255 255 / .12)',
   },
+  row: {
+    width: '100%',
+    display: 'flex',
+    flexDirection: 'row',
+    gap: 1,
+    marginBottom: 0.5,
+  },
+  field: {
+    padding: 1,
+    display: 'flex',
+    flexDirection: 'row',
+    flexGrow: 1,
+    gap: 2,
+  },
 }
 
 const CHART_OPTIONS = [
@@ -77,6 +92,9 @@ const GlobalOutputsToolbar = ({ index }) => {
   const sync = useSelector(selectSync)
   const chartObj = useSelector((state) => selectChartById(state, index))
   const dispatch = useDispatch()
+  const isMobile = useMediaQuery('(max-width: 768px)')
+
+  const selectedChartType = chartObj.chartType || chartVariant.BAR
 
   const path = useMemo(
     () => ['pages', 'data', currentPage, 'charts', index],
@@ -86,6 +104,8 @@ const GlobalOutputsToolbar = ({ index }) => {
   if (!chartObj) return null
 
   const handleSelectChart = (value) => {
+    if (value === selectedChartType) return
+
     dispatch(
       mutateLocal({
         path,
@@ -116,37 +136,56 @@ const GlobalOutputsToolbar = ({ index }) => {
   const getOutputLabel = (option) =>
     R.find(({ value }) => value === option)(globalOutputsOptions)?.label
 
+  const refreshButton = (
+    <IconButton
+      sx={styles.refresh}
+      variant="outlined"
+      color="greyscale"
+      onClick={() => {
+        dispatch(
+          sendCommand({
+            command: 'get_associated_session_data',
+            data: {
+              data_names: ['globalOutputs'],
+            },
+          })
+        )
+      }}
+    >
+      <MdRefresh size={32} />
+    </IconButton>
+  )
+
   return (
     <Box sx={styles.content}>
-      <ChartTypeSelector
-        value={chartObj.chartType}
-        onChange={handleSelectChart}
-        chartOptions={CHART_OPTIONS}
-        extraOptions={
-          <Grid
-            size="grow"
-            sx={{ height: '100%', display: 'flex', justifyContent: 'end' }}
-          >
-            <IconButton
-              sx={styles.refresh}
-              variant="outlined"
-              color="greyscale"
-              onClick={() => {
-                dispatch(
-                  sendCommand({
-                    command: 'get_associated_session_data',
-                    data: {
-                      data_names: ['globalOutputs'],
-                    },
-                  })
-                )
-              }}
+      {isMobile ? (
+        <Box sx={styles.row}>
+          <ChartDropdownWrapper sx={styles.field}>
+            <Select
+              labelId="chart-type-label"
+              label="Chart Type"
+              value={selectedChartType}
+              onSelect={handleSelectChart}
+              optionsList={CHART_OPTIONS}
+            />
+          </ChartDropdownWrapper>
+          {refreshButton}
+        </Box>
+      ) : (
+        <ChartTypeSelector
+          value={chartObj.chartType}
+          onChange={handleSelectChart}
+          chartOptions={CHART_OPTIONS}
+          extraOptions={
+            <Grid
+              size="grow"
+              sx={{ height: '100%', display: 'flex', justifyContent: 'end' }}
             >
-              <MdRefresh size={32} />
-            </IconButton>
-          </Grid>
-        }
-      />
+              {refreshButton}
+            </Grid>
+          }
+        />
+      )}
 
       {chartObj.chartType !== chartVariant.OVERVIEW && (
         <>
