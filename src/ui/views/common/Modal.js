@@ -102,8 +102,10 @@ const styles = {
     bgcolor: 'grey.800',
     color: '#fff',
     boxShadow: 2,
-    '&:hover': {
-      bgcolor: 'grey.900',
+    '@media (hover: none)': {
+      '&:hover': {
+        bgcolor: 'grey.800',
+      },
     },
   },
 }
