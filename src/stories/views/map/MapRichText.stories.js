@@ -1,16 +1,20 @@
+import { createTheme, ThemeProvider } from '@mui/material'
 import { configureStore } from '@reduxjs/toolkit'
 import { useEffect, useState } from 'react'
-import { Provider, useSelector } from 'react-redux'
+import { Provider, useDispatch, useSelector } from 'react-redux'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import dataReducer, { overwriteData } from '../../../data/data'
-import localReducer from '../../../data/local'
+import localReducer, { mutateLocal } from '../../../data/local'
 import { openMapModal } from '../../../data/local/mapSlice'
-import { selectNodeClustersAtZoomFunc } from '../../../data/selectors'
+import {
+  selectMirrorMode,
+  selectNodeClustersAtZoomFunc,
+} from '../../../data/selectors'
 import utilitiesReducer from '../../../data/utilities'
 import ClusterModal from '../../../ui/compound/ClusterModal'
 import MapNameDraggable from '../../../ui/draggables/MapNameDraggable'
-import { AppModal } from '../../../ui/views/common/Modal'
+import { AppModal, GeneralModal } from '../../../ui/views/common/Modal'
 import CompactLegend from '../../../ui/views/map/CompactLegend'
 import FullLegend from '../../../ui/views/map/FullLegend'
 import MapModal from '../../../ui/views/map/MapModal'
@@ -404,7 +408,7 @@ export const FeatureModalTitleAndPropsAreRich = {
 
 // The cluster modal finds its cluster with the id of the feature type, and
 // shows the name of the type (rich if the type is) in the title
-const FirstCluster = () => {
+const FirstCluster = ({ onBack }) => {
   const getClusters = useSelector(selectNodeClustersAtZoomFunc)
   // The data is not in the store yet on the first render
   const cluster = getClusters(MAP_ID).data?.find((f) => f.properties.cluster)
@@ -414,6 +418,7 @@ const FirstCluster = () => {
       title={cluster.properties.type}
       cluster_id={cluster.properties.cluster_id}
       mapId={MAP_ID}
+      onBack={onBack}
     />
   )
 }
@@ -433,6 +438,101 @@ const clusterData = (type) =>
       },
     },
   })
+
+const mobileTheme = createTheme({
+  components: {
+    MuiUseMediaQuery: {
+      defaultProps: {
+        matchMedia: (query) =>
+          window.matchMedia(
+            query === '(max-width: 768px)' ? '(min-width: 0px)' : query
+          ),
+      },
+    },
+  },
+})
+
+const MobileModalControls = () => {
+  const dispatch = useDispatch()
+  const mirrorMode = useSelector(selectMirrorMode)
+  const [modal, setModal] = useState(null)
+
+  const openModal = (kind) => {
+    setModal(kind)
+    if (kind === 'map') {
+      dispatch(
+        openMapModal({ feature: 'viewports', mapId: MAP_ID, sync: false })
+      )
+    }
+  }
+
+  return (
+    <ThemeProvider theme={mobileTheme}>
+      <button
+        data-modal-toggle
+        onClick={() =>
+          dispatch(
+            mutateLocal({
+              path: ['settings', 'mirror'],
+              value: !mirrorMode,
+              sync: false,
+            })
+          )
+        }
+      >
+        Toggle mirror mode
+      </button>
+      {['general', 'cluster', 'map'].map((kind) => (
+        <button key={kind} data-modal-toggle onClick={() => openModal(kind)}>
+          Open {kind} modal
+        </button>
+      ))}
+      {modal === 'general' && (
+        <GeneralModal title="Mobile modal" onBack={() => setModal(null)} />
+      )}
+      {modal === 'cluster' && <FirstCluster onBack={() => setModal(null)} />}
+      {modal === 'map' && <MapModal />}
+    </ThemeProvider>
+  )
+}
+
+export const MobileModalBackButtons = {
+  render: renderStage(clusterData({}), <MobileModalControls />),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const body = within(canvasElement.ownerDocument.body)
+    let standardChevron
+
+    for (const mirror of [false, true]) {
+      if (mirror) {
+        await userEvent.click(canvas.getByText('Toggle mirror mode'))
+      }
+
+      for (const kind of ['general', 'cluster', 'map']) {
+        await userEvent.click(canvas.getByText(`Open ${kind} modal`))
+        const label = kind === 'map' ? 'Back to map' : 'Back to previous view'
+        const back = await body.findByRole('button', { name: label })
+
+        await expect(getComputedStyle(back)[mirror ? 'left' : 'right']).toBe(
+          '0px'
+        )
+        const chevron = back
+          .querySelector('svg path:last-child')
+          .getAttribute('d')
+        if (mirror) {
+          await expect(chevron).not.toBe(standardChevron)
+        } else {
+          standardChevron = chevron
+        }
+
+        await userEvent.click(back)
+        await waitFor(() =>
+          expect(body.queryByRole('button', { name: label })).toBeNull()
+        )
+      }
+    }
+  },
+}
 
 export const ClusterTitleShowsTheTypeName = {
   render: renderStage(clusterData({}), <FirstCluster />),
