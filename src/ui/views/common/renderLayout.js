@@ -8,6 +8,8 @@ import {
   getGridPlacement,
   getTrackExtent,
   omitGridPlacement,
+  warnIfPlacementIgnored,
+  warnIfPlacementOverflows,
 } from '../../../utils/gridPlacement'
 import { resolveRichText } from '../../../utils/richText'
 
@@ -82,6 +84,20 @@ const renderItem = ({ layout: layoutItem, items, unusedItems, ...other }) => {
     layoutItem,
     item
   )
+  warnIfPlacementIgnored(layoutItem.id ?? itemId, {
+    ...R.pick(['columnSpan', 'rowSpan'], layoutItem),
+    ...(hasContainer
+      ? {
+          style: itemContainerStyle,
+          propLevelStyle: item.containerStyle,
+          // Only the `propStyle` in use: the layout item's replaces the prop's
+          inertStyles:
+            propStyle != null
+              ? { '`propStyle`': propStyle }
+              : { [`the \`propStyle\` of "${itemId}"`]: item.propStyle },
+        }
+      : { style: propStyle, propLevelStyle: item.propStyle }),
+  })
   // The placement is resolved once and removed from the grid child's styles,
   // so that their declaration order cannot override it
   const omitPlacement = (isGridChild) =>
@@ -127,6 +143,10 @@ const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
     maxHeightBy = 'row',
     style,
   } = layout
+  warnIfPlacementIgnored(layout.id, {
+    ...R.pick(['columnSpan', 'rowSpan'], layout),
+    style,
+  })
   const maxColWidth = R.cond([
     [R.equals('column'), R.always('auto')],
     [R.equals('grid'), R.always('1fr')],
@@ -193,6 +213,11 @@ const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
     numColumns === 'auto'
       ? Math.max(numColumnsSized, getMinDimension('column'))
       : numColumnsSized
+
+  warnIfPlacementOverflows(layout.id, {
+    tracks: { column: numColumnsOptimal, row: numRowsOptimal },
+    extents,
+  })
 
   const numFillers = R.isNil(data)
     ? R.min(numColumnsOptimal * numRowsOptimal, numItems)

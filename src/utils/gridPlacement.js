@@ -68,20 +68,31 @@ const parseArea = (value) => {
 
 const withoutUnset = R.reject(isUnset)
 
+// The most lines each placement property can hold
+const maxLines = { gridArea: 4, gridColumn: 2, gridRow: 2 }
+
+// A placement value browsers would ignore: too many lines, or an empty one
+const isMalformed = (key, value) => {
+  const lines = splitLines(value)
+  return lines.length > (maxLines[key] ?? 1) || lines.includes('')
+}
+
 // The lines a style specifies. Within one style, the more specific property
 // wins regardless of key order: `gridArea` < `gridColumn`/`gridRow` <
 // longhands. Malformed values specify nothing, as browsers ignore them.
 export const getStyleLines = (style) => {
   const lines = { column: {}, row: {} }
   if (style == null) return lines
-  const area = isUnset(style.gridArea) ? null : parseArea(style.gridArea)
+  // A placement value, or `undefined` when it is unset or malformed
+  const get = (key) =>
+    isUnset(style[key]) || isMalformed(key, style[key]) ? undefined : style[key]
+  const area = get('gridArea') == null ? null : parseArea(get('gridArea'))
   for (const [axis, keys] of Object.entries(axes)) {
+    const shorthand = get(keys.shorthand)
     lines[axis] = {
       ...area?.[axis],
-      ...(isUnset(style[keys.shorthand])
-        ? {}
-        : parseAxisShorthand(style[keys.shorthand])),
-      ...withoutUnset({ start: style[keys.start], end: style[keys.end] }),
+      ...(shorthand == null ? {} : parseAxisShorthand(shorthand)),
+      ...withoutUnset({ start: get(keys.start), end: get(keys.end) }),
     }
   }
   return lines
@@ -174,4 +185,104 @@ export const getTrackExtent = (placement, axis) => {
     return end > 1 ? { last: end - 1, size } : { last: 0, size: 1 }
   }
   return { last: 0, size: span ?? 1 }
+}
+
+const describeValue = ([key, value]) => `${key}: ${JSON.stringify(value)}`
+
+// The placement values the resolver ignores: span keys that are not positive
+// integers, and malformed style values
+export const getIgnoredPlacement = ({ columnSpan, rowSpan, style } = {}) => [
+  ...Object.entries({ columnSpan, rowSpan }).filter(
+    ([, span]) => span != null && getSpanLine(span) == null
+  ),
+  ...(style == null
+    ? []
+    : GRID_PLACEMENT_KEYS.filter(
+        (key) => !isUnset(style[key]) && isMalformed(key, style[key])
+      ).map((key) => [key, style[key]])),
+]
+
+// Whether a style sets any grid placement
+export const hasGridPlacement = (style) =>
+  style != null && GRID_PLACEMENT_KEYS.some((key) => !isUnset(style[key]))
+
+const warnedPlacement = new Set()
+
+// How warnings name a layout. The root grid of a pane or modal has no id.
+const describeLayout = (id) =>
+  id == null ? 'The root layout' : `Layout "${id}"`
+
+const warnOnce = (message) => {
+  if (warnedPlacement.has(message)) return
+  warnedPlacement.add(message)
+  console.warn(message)
+}
+
+/**
+ * Warns (in development, once per message) about grid placement the
+ * renderer ignores for the layout item or grid `id`:
+ * - invalid span keys and malformed values in `style`/`propLevelStyle`;
+ * - placement in `inertStyles`, the styles of an element that is not the
+ *   grid child (e.g. `propStyle` when the prop has a container), keyed by
+ *   the name to show for each.
+ */
+export const warnIfPlacementIgnored = (
+  id,
+  { columnSpan, rowSpan, style, propLevelStyle, inertStyles = {} }
+) => {
+  if (!import.meta.env.DEV) return
+  const ignored = [
+    ...getIgnoredPlacement({ columnSpan, rowSpan, style }),
+    ...getIgnoredPlacement({ style: propLevelStyle }),
+  ]
+  if (ignored.length > 0)
+    warnOnce(
+      `${describeLayout(id)} has invalid grid placement, which is ignored: ` +
+        `${ignored.map(describeValue).join(', ')}. \`columnSpan\`/\`rowSpan\` ` +
+        'must be positive integers, and grid lines are separated by at most ' +
+        'one `/` (three in `gridArea`).'
+    )
+  for (const [name, inertStyle] of Object.entries(inertStyles))
+    if (hasGridPlacement(inertStyle))
+      warnOnce(
+        `${describeLayout(id)} sets grid placement in ${name}, which has no ` +
+          'effect: the prop has a container, and the container is the grid ' +
+          'child. Use the `column`/`row`/`columnSpan`/`rowSpan` keys or ' +
+          '`containerStyle` instead.'
+      )
+}
+
+const axisNames = {
+  column: { one: 'column', many: 'columns', key: 'numColumns' },
+  row: { one: 'row', many: 'rows', key: 'numRows' },
+}
+
+/**
+ * Warns (in development, once per message) when the children of the grid
+ * `id` need more tracks than it declares. Browsers add the missing tracks as
+ * implicit ones, sized to their content, which breaks the intended layout.
+ * `tracks` holds the declared track count per axis, and `extents` the
+ * `getTrackExtent` of each child per axis.
+ */
+export const warnIfPlacementOverflows = (id, { tracks, extents }) => {
+  if (!import.meta.env.DEV) return
+  for (const [axis, names] of Object.entries(axisNames)) {
+    const needed = extents.reduce(
+      (max, extent) => Math.max(max, extent[axis].last, extent[axis].size),
+      0
+    )
+    const declared = tracks[axis]
+    if (needed <= declared) continue
+    const hint =
+      declared === 1 && axis === 'column'
+        ? ' (panes and modals use `numColumns: 1` when it is not set)'
+        : ''
+    warnOnce(
+      `${describeLayout(id)} declares ${declared} ` +
+        `${declared === 1 ? names.one : names.many}, but its children need ` +
+        `${needed}. The extra ${names.many} are added as implicit tracks, ` +
+        `sized to their content. Set \`${names.key}\` to ${needed} or ` +
+        `\`"auto"\`${hint}.`
+    )
+  }
 }

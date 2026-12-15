@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   getGridPlacement,
+  getIgnoredPlacement,
   getStyleLines,
   getTrackExtent,
+  hasGridPlacement,
   omitGridPlacement,
+  warnIfPlacementIgnored,
+  warnIfPlacementOverflows,
 } from './gridPlacement'
 
 describe('getStyleLines', () => {
@@ -86,6 +90,18 @@ describe('getStyleLines', () => {
     expect(getStyleLines({ gridColumn: '1 / 2 / 3' })).toEqual(empty)
     expect(getStyleLines({ gridArea: '1 / 2 / 3 / 4 / 5' })).toEqual(empty)
     expect(getStyleLines({ gridArea: '1 / / 3' })).toEqual(empty)
+    expect(getStyleLines({ gridColumn: '2 /' })).toEqual(empty)
+    expect(getStyleLines({ gridColumnStart: '1 / 3' })).toEqual(empty)
+  })
+
+  it('keeps lower-priority lines when a value is malformed', () => {
+    expect(
+      getGridPlacement({
+        column: 2,
+        columnSpan: 2,
+        style: { gridColumn: '3 /' },
+      })
+    ).toEqual({ gridColumnStart: 2, gridColumnEnd: 'span 2' })
   })
 
   it('keeps line values it does not interpret', () => {
@@ -329,5 +345,166 @@ describe('getTrackExtent', () => {
     const placement = getGridPlacement({ column: 1, row: 2, rowSpan: 2 })
     expect(getTrackExtent(placement, 'column')).toEqual({ last: 1, size: 1 })
     expect(getTrackExtent(placement, 'row')).toEqual({ last: 3, size: 2 })
+  })
+})
+
+describe('getIgnoredPlacement', () => {
+  it('lists invalid span keys', () => {
+    expect(getIgnoredPlacement({ columnSpan: 0, rowSpan: '2' })).toEqual([
+      ['columnSpan', 0],
+      ['rowSpan', '2'],
+    ])
+    expect(getIgnoredPlacement({ columnSpan: 2 })).toEqual([])
+  })
+
+  it('lists malformed style values', () => {
+    expect(
+      getIgnoredPlacement({
+        style: {
+          gridColumn: '1 / 2 / 3',
+          gridRowStart: '1 / 2',
+          gridArea: '1 / 2',
+          width: '1 / 2',
+        },
+      })
+    ).toEqual([
+      ['gridColumn', '1 / 2 / 3'],
+      ['gridRowStart', '1 / 2'],
+    ])
+  })
+
+  it('lists nothing without keys or styles', () => {
+    expect(getIgnoredPlacement()).toEqual([])
+    expect(getIgnoredPlacement({ style: { gridColumn: '' } })).toEqual([])
+  })
+})
+
+describe('hasGridPlacement', () => {
+  it('detects any placement property', () => {
+    expect(hasGridPlacement({ gridRowEnd: 'span 2' })).toBe(true)
+    expect(hasGridPlacement({ gridArea: 'kpi', width: 1 })).toBe(true)
+    expect(hasGridPlacement({ width: 1, gridColumn: undefined })).toBe(false)
+    expect(hasGridPlacement(undefined)).toBe(false)
+  })
+})
+
+describe('warnIfPlacementIgnored', () => {
+  it('warns once about invalid placement', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const args = { columnSpan: 0, style: { gridColumn: '1 / 2 / 3' } }
+    warnIfPlacementIgnored('invalidItem', args)
+    warnIfPlacementIgnored('invalidItem', args)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain('"invalidItem"')
+    expect(warn.mock.calls[0][0]).toContain('columnSpan: 0')
+    expect(warn.mock.calls[0][0]).toContain('gridColumn: "1 / 2 / 3"')
+    warn.mockRestore()
+  })
+
+  it('warns about malformed prop-level placement', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    warnIfPlacementIgnored('propLevelItem', {
+      propLevelStyle: { gridRow: '1 / 2 / 3' },
+    })
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain('gridRow: "1 / 2 / 3"')
+    warn.mockRestore()
+  })
+
+  it('warns about placement in a style that is not the grid child', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    warnIfPlacementIgnored('inertItem', {
+      inertStyles: { '`propStyle`': { gridColumn: '2 / span 2' } },
+    })
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain('in `propStyle`')
+    warn.mockRestore()
+  })
+
+  it('stays silent for valid placement', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    warnIfPlacementIgnored('validItem', {
+      columnSpan: 2,
+      style: { gridColumn: '2 / span 2' },
+      propLevelStyle: { gridArea: 'kpi' },
+      inertStyles: { '`propStyle`': { width: 200 } },
+    })
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+})
+
+describe('warnIfPlacementOverflows', () => {
+  const extent = (column, row) => ({
+    column: getTrackExtent(getGridPlacement(column), 'column'),
+    row: getTrackExtent(getGridPlacement(row), 'row'),
+  })
+
+  it('warns once when children reach past the declared columns', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const args = {
+      tracks: { column: 1, row: 2 },
+      extents: [
+        extent({ column: 1 }, {}),
+        extent({ column: 2, columnSpan: 2 }, {}),
+      ],
+    }
+    warnIfPlacementOverflows(undefined, args)
+    warnIfPlacementOverflows(undefined, args)
+    expect(warn).toHaveBeenCalledTimes(1)
+    const [message] = warn.mock.calls[0]
+    expect(message).toContain('The root layout declares 1 column')
+    expect(message).toContain('need 3')
+    expect(message).toContain('panes and modals use `numColumns: 1`')
+    warn.mockRestore()
+  })
+
+  it('warns about auto-placed spans wider than the grid', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    warnIfPlacementOverflows('wideSpan', {
+      tracks: { column: 2, row: 1 },
+      extents: [extent({ columnSpan: 3 }, {})],
+    })
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain(
+      'Layout "wideSpan" declares 2 columns, but its children need 3'
+    )
+    expect(warn.mock.calls[0][0]).not.toContain('panes and modals')
+    warn.mockRestore()
+  })
+
+  it('warns about rows', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    warnIfPlacementOverflows('tallGrid', {
+      tracks: { column: 1, row: 2 },
+      extents: [extent({}, { row: 2, rowSpan: 2 })],
+    })
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain('declares 2 rows')
+    expect(warn.mock.calls[0][0]).toContain('`numRows`')
+    warn.mockRestore()
+  })
+
+  it('stays silent when every child fits', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    warnIfPlacementOverflows('fits', {
+      tracks: { column: 3, row: 2 },
+      extents: [
+        extent({ column: 2, columnSpan: 2 }, { row: 1, rowSpan: 2 }),
+        extent({ columnSpan: 3 }, {}),
+        extent({ style: { gridColumn: 'kpi' } }, {}),
+      ],
+    })
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+})
+
+describe('warnIfPlacementIgnored on the root layout', () => {
+  it('names the root layout when it has no id', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    warnIfPlacementIgnored(undefined, { columnSpan: -2 })
+    expect(warn.mock.calls[0][0]).toContain('The root layout has invalid')
+    warn.mockRestore()
   })
 })
