@@ -408,3 +408,51 @@ export const Overflow = {
     )
   },
 }
+
+// Invalid span keys and malformed placement values are ignored, and the
+// renderer should warn about them, for items and nested grids alike
+export const IgnoredPlacement = {
+  beforeEach: () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => {})
+    return () => warn.mockRestore()
+  },
+  render: () => (
+    <div data-testid="ignoredPlacement" style={{ padding: 16 }}>
+      {renderPropsLayout({
+        layout: rootLayout({
+          invalidSpan: {
+            type: 'item',
+            itemId: 'a',
+            column: 2,
+            row: 1,
+            columnSpan: 0,
+          },
+          malformedGrid: {
+            type: 'grid',
+            style: { gridColumn: '1 / 2 / 3' },
+            data: { b: { type: 'item', itemId: 'b' } },
+          },
+        }),
+        items: { a: toggle('a', { name: 'Invalid span' }), b: toggle('b') },
+        onChangeProp: () => () => {},
+      })}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const warnings = console.warn.mock.calls.map(([message]) => String(message))
+    await expect(warnings).toContainEqual(
+      expect.stringMatching(/Layout "invalidSpan" .*columnSpan: 0/)
+    )
+    await expect(warnings).toContainEqual(
+      expect.stringMatching(
+        /Layout "malformedGrid" .*gridColumn: "1 \/ 2 \/ 3"/
+      )
+    )
+    // The invalid span is ignored: the item keeps its column, without spanning
+    const grid =
+      within(canvasElement).getByTestId('ignoredPlacement').firstElementChild
+    const [label] = within(grid).getAllByText('Invalid span')
+    const item = [...grid.children].find((child) => child.contains(label))
+    await expect(measure(grid, item)).toEqual([2, 1])
+  },
+}
