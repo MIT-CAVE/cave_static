@@ -177,6 +177,91 @@ describe('getGridPlacement', () => {
   })
 })
 
+describe('getGridPlacement with span keys', () => {
+  it('spans from the start keys', () => {
+    expect(
+      getGridPlacement({ column: 2, row: 1, columnSpan: 2, rowSpan: 3 })
+    ).toEqual({
+      gridColumnStart: 2,
+      gridColumnEnd: 'span 2',
+      gridRowStart: 1,
+      gridRowEnd: 'span 3',
+    })
+  })
+
+  it('auto-places a span without a start', () => {
+    expect(getGridPlacement({ columnSpan: 2 })).toEqual({
+      gridColumnEnd: 'span 2',
+    })
+    expect(getGridPlacement({ rowSpan: 2 })).toEqual({ gridRowEnd: 'span 2' })
+  })
+
+  it('keeps the axes independent', () => {
+    expect(
+      getGridPlacement({
+        rowSpan: 2,
+        style: { gridColumn: '2 / span 2' },
+      })
+    ).toEqual({
+      gridColumnStart: '2',
+      gridColumnEnd: 'span 2',
+      gridRowEnd: 'span 2',
+    })
+  })
+
+  it('lets a style override the span keys line by line', () => {
+    const keys = { column: 2, columnSpan: 2 }
+    expect(
+      getGridPlacement({ ...keys, style: { gridColumn: '3 / span 1' } })
+    ).toEqual({ gridColumnStart: '3', gridColumnEnd: 'span 1' })
+    expect(
+      getGridPlacement({ ...keys, style: { gridColumnEnd: 'span 3' } })
+    ).toEqual({ gridColumnStart: 2, gridColumnEnd: 'span 3' })
+    expect(getGridPlacement({ ...keys, style: { gridColumn: '3' } })).toEqual({
+      gridColumnStart: '3',
+      gridColumnEnd: 'span 2',
+    })
+    expect(getGridPlacement({ ...keys, style: { gridArea: 'kpi' } })).toEqual({
+      gridColumnStart: 'kpi',
+      gridColumnEnd: 'kpi',
+      gridRowStart: 'kpi',
+      gridRowEnd: 'kpi',
+    })
+  })
+
+  it('ranks the span keys above a prop-level style', () => {
+    expect(
+      getGridPlacement({
+        column: 2,
+        columnSpan: 2,
+        propLevelStyle: { gridColumn: '3 / span 1' },
+      })
+    ).toEqual({ gridColumnStart: 2, gridColumnEnd: 'span 2' })
+    expect(
+      getGridPlacement({
+        columnSpan: 2,
+        propLevelStyle: { gridColumn: '3 / span 1' },
+      })
+    ).toEqual({ gridColumnStart: '3', gridColumnEnd: 'span 2' })
+  })
+
+  it('ignores spans that are not positive integers', () => {
+    for (const columnSpan of [0, -1, 1.5, '2', null, Number.NaN])
+      expect(getGridPlacement({ column: 2, columnSpan })).toEqual({
+        gridColumnStart: 2,
+      })
+  })
+
+  it('keeps an explicit span of 1', () => {
+    expect(
+      getGridPlacement({
+        columnSpan: 1,
+        propLevelStyle: { gridColumn: '2 / span 2' },
+      })
+    ).toEqual({ gridColumnStart: '2', gridColumnEnd: 'span 1' })
+  })
+})
+
 describe('omitGridPlacement', () => {
   it('removes only the placement keys', () => {
     expect(

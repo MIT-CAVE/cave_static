@@ -87,16 +87,29 @@ export const getStyleLines = (style) => {
   return lines
 }
 
+// The end line of a `columnSpan`/`rowSpan` key. Values other than positive
+// integers specify nothing.
+const getSpanLine = (span) =>
+  Number.isInteger(span) && span > 0 ? `span ${span}` : undefined
+
 // Resolves the placement of a grid child. Sources, from lowest to highest
 // priority:
 // 1. `propLevelStyle`: the style of the prop itself (`items[id]`);
-// 2. the layout keys `column`/`row`;
+// 2. the layout keys `column`/`row` (start lines) and `columnSpan`/`rowSpan`
+//    (end lines);
 // 3. `style`: the style of the layout item or grid.
 // Returns the four longhands that end up specified.
-export const getGridPlacement = ({ column, row, style, propLevelStyle }) => {
+export const getGridPlacement = ({
+  column,
+  row,
+  columnSpan,
+  rowSpan,
+  style,
+  propLevelStyle,
+}) => {
   const keyLines = {
-    column: withoutUnset({ start: column }),
-    row: withoutUnset({ start: row }),
+    column: withoutUnset({ start: column, end: getSpanLine(columnSpan) }),
+    row: withoutUnset({ start: row, end: getSpanLine(rowSpan) }),
   }
   const propLevelLines = getStyleLines(propLevelStyle)
   const styleLines = getStyleLines(style)

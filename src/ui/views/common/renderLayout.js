@@ -47,6 +47,8 @@ const renderItem = ({ layout: layoutItem, items, unusedItems, ...other }) => {
     itemId,
     column,
     row,
+    columnSpan,
+    rowSpan,
     width,
     height,
     propStyle,
@@ -77,7 +79,7 @@ const renderItem = ({ layout: layoutItem, items, unusedItems, ...other }) => {
     id: itemId,
     key: layoutItem.id,
     layoutStyle: {
-      ...getGridPlacement({ column, row, ...placement }),
+      ...getGridPlacement({ column, row, columnSpan, rowSpan, ...placement }),
       ...(layoutWidth != null && { width: layoutWidth }),
       ...(layoutHeight != null && { height: layoutHeight }),
     },
@@ -111,6 +113,8 @@ const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
     height = 'auto',
     column,
     row,
+    columnSpan,
+    rowSpan,
     data,
     maxWidthBy = 'grid',
     maxHeightBy = 'row',
@@ -187,7 +191,7 @@ const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
           height,
           width,
           ...omitGridPlacement(style),
-          ...getGridPlacement({ column, row, style }),
+          ...getGridPlacement({ column, row, columnSpan, rowSpan, style }),
         }}
       >
         {getLayoutItems({
