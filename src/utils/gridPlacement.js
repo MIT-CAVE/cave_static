@@ -135,3 +135,43 @@ export const getGridPlacement = ({
 // resolved placement
 export const omitGridPlacement = (style) =>
   style == null ? style : R.omit(GRID_PLACEMENT_KEYS, style)
+
+// A positive line number, or `null` for anything else (`auto`, names,
+// negative lines)
+const toLineNumber = (line) => {
+  if (isUnset(line)) return null
+  const number = Number(line)
+  return Number.isInteger(number) && number > 0 ? number : null
+}
+
+// The size of a `span N` line, or `null` for anything else (including named
+// spans, e.g. `span kpi`)
+const toSpanSize = (line) => {
+  if (isUnset(line)) return null
+  const match = /^(?:span\s+(\d+)|(\d+)\s+span)$/.exec(String(line).trim())
+  const size = match && Number(match[1] ?? match[2])
+  return size > 0 ? size : null
+}
+
+// The tracks a resolved placement occupies on one axis:
+// - `last`: the last track, when the placement fixes it (`0` otherwise);
+// - `size`: the number of tracks it spans.
+// Lines that cannot be resolved statically (names, negative lines) count as
+// a single, auto-placed track.
+export const getTrackExtent = (placement, axis) => {
+  const keys = axes[axis]
+  const startLine = placement[keys.start]
+  const endLine = placement[keys.end]
+  const start = toLineNumber(startLine)
+  const end = toLineNumber(endLine)
+  const span = toSpanSize(endLine) ?? toSpanSize(startLine)
+  if (start != null) {
+    const size = span ?? (end > start ? end - start : 1)
+    return { last: start + size - 1, size }
+  }
+  if (end != null) {
+    const size = Math.min(span ?? 1, end - 1)
+    return end > 1 ? { last: end - 1, size } : { last: 0, size: 1 }
+  }
+  return { last: 0, size: span ?? 1 }
+}

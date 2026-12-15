@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   getGridPlacement,
   getStyleLines,
+  getTrackExtent,
   omitGridPlacement,
 } from './gridPlacement'
 
@@ -278,5 +279,55 @@ describe('omitGridPlacement', () => {
   it('keeps a missing style missing', () => {
     expect(omitGridPlacement(undefined)).toBeUndefined()
     expect(omitGridPlacement(null)).toBeNull()
+  })
+})
+
+describe('getTrackExtent', () => {
+  const extent = (column) =>
+    getTrackExtent(
+      getGridPlacement({ style: { gridColumn: column } }),
+      'column'
+    )
+
+  it('fixes the last track from a start and a span', () => {
+    expect(extent('2 / span 2')).toEqual({ last: 3, size: 2 })
+    expect(extent('2 / 2 span')).toEqual({ last: 3, size: 2 })
+    expect(
+      getTrackExtent(getGridPlacement({ column: 2, columnSpan: 3 }), 'column')
+    ).toEqual({ last: 4, size: 3 })
+  })
+
+  it('fixes the last track from a start and an end line', () => {
+    expect(extent('2 / 4')).toEqual({ last: 3, size: 2 })
+    expect(extent('3')).toEqual({ last: 3, size: 1 })
+  })
+
+  it('fixes the last track from an end line alone', () => {
+    expect(getTrackExtent({ gridColumnEnd: 4 }, 'column')).toEqual({
+      last: 3,
+      size: 1,
+    })
+    expect(
+      getTrackExtent({ gridColumnStart: 'span 2', gridColumnEnd: 4 }, 'column')
+    ).toEqual({ last: 3, size: 2 })
+  })
+
+  it('sizes auto-placed spans without fixing a track', () => {
+    expect(
+      getTrackExtent(getGridPlacement({ columnSpan: 2 }), 'column')
+    ).toEqual({ last: 0, size: 2 })
+    expect(getTrackExtent({}, 'column')).toEqual({ last: 0, size: 1 })
+  })
+
+  it('counts unresolvable lines as a single auto-placed track', () => {
+    expect(extent('kpi')).toEqual({ last: 0, size: 1 })
+    expect(extent('-1 / 1')).toEqual({ last: 0, size: 1 })
+    expect(extent('auto / span kpi')).toEqual({ last: 0, size: 1 })
+  })
+
+  it('reads each axis separately', () => {
+    const placement = getGridPlacement({ column: 1, row: 2, rowSpan: 2 })
+    expect(getTrackExtent(placement, 'column')).toEqual({ last: 1, size: 1 })
+    expect(getTrackExtent(placement, 'row')).toEqual({ last: 3, size: 2 })
   })
 })
