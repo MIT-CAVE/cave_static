@@ -5,11 +5,14 @@ import {
   Typography,
   ToggleButton,
   ToggleButtonGroup,
+  useMediaQuery,
 } from '@mui/material'
 import * as R from 'ramda'
 import { memo, useCallback, useMemo } from 'react'
 import { MdDelete, MdCopyAll } from 'react-icons/md'
 import { useDispatch, useSelector } from 'react-redux'
+
+import ChartDropdownWrapper from './ChartDropdownWrapper'
 
 import { mutateLocal } from '../../../data/local'
 import {
@@ -20,7 +23,7 @@ import {
 } from '../../../data/selectors'
 import RippleBox from '../../compound/RippleBox'
 
-import { OverflowText } from '../../compound'
+import { OverflowText, Select } from '../../compound'
 
 import { getFreeName, includesPath } from '../../../utils'
 
@@ -58,6 +61,20 @@ const styles = {
     textAlign: 'center',
     color: 'text.secondary',
   },
+  row: {
+    width: '100%',
+    display: 'flex',
+    flexDirection: 'row',
+    gap: 1,
+    marginBottom: 0.5,
+  },
+  field: {
+    padding: 1,
+    display: 'flex',
+    flexDirection: 'row',
+    flexGrow: 1,
+    gap: 2,
+  },
 }
 
 const MapToolbar = memo(({ chartObj: chartObjProp, index }) => {
@@ -69,6 +86,7 @@ const MapToolbar = memo(({ chartObj: chartObjProp, index }) => {
   const chartObjFromStore = useSelector((state) =>
     selectChartById(state, index)
   )
+  const isMobile = useMediaQuery('(max-width: 768px)')
   const chartObj = chartObjProp ?? chartObjFromStore
 
   const path = useMemo(
@@ -126,70 +144,85 @@ const MapToolbar = memo(({ chartObj: chartObjProp, index }) => {
       })
     )
   }
-
   return (
     <Box sx={styles.wrapper}>
       <Typography sx={styles.placeholder}>Select a Map</Typography>
       <Divider sx={{ mb: 2 }} />
-      <ToggleButtonGroup
-        exclusive
-        fullWidth
-        value={selectedValue}
-        onChange={handleChange}
-      >
-        <Grid
-          container
-          spacing={1}
-          sx={{
-            width: '100%',
-            alignItems: 'stretch',
-            justifyContent: 'flex-start',
-          }}
-          columns={3}
+      {isMobile ? (
+        <Box sx={styles.row}>
+          <ChartDropdownWrapper sx={styles.field}>
+            <Select
+              labelId="map"
+              label="Map"
+              value={selectedValue}
+              onSelect={(mapId) => handleChange(null, mapId)}
+              optionsList={R.keys(maps)}
+            />
+          </ChartDropdownWrapper>
+        </Box>
+      ) : (
+        <ToggleButtonGroup
+          exclusive
+          fullWidth
+          value={selectedValue}
+          onChange={handleChange}
         >
-          {R.keys(maps).map((mapId) => (
-            <Grid key={mapId} size={1}>
-              <ToggleButton
-                color="primary"
-                value={mapId}
-                selected={selectedValue === mapId}
-                sx={{ height: '100%' }}
-              >
-                <Typography
-                  noWrap
-                  variant="subtitle1"
-                  sx={{
-                    maxWidth: '100%',
-                    textTransform: 'initial',
-                    flex: '1 1 auto',
-                  }}
+          <Grid
+            container
+            spacing={1}
+            sx={{
+              width: '100%',
+              alignItems: 'stretch',
+              justifyContent: 'flex-start',
+            }}
+            columns={3}
+          >
+            {R.keys(maps).map((mapId) => (
+              <Grid key={mapId} size={1}>
+                <ToggleButton
+                  color="primary"
+                  value={mapId}
+                  selected={selectedValue === mapId}
+                  sx={{ height: '100%' }}
                 >
-                  <OverflowText text={R.pathOr(mapId, [mapId, 'name'], maps)} />
-                </Typography>
-                {R.pathOr(false, [mapId, 'duplicate'], maps) ? (
-                  <RippleBox
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleDelete(mapId)
+                  <Typography
+                    noWrap
+                    variant="subtitle1"
+                    sx={{
+                      maxWidth: '100%',
+                      textTransform: 'initial',
+                      flex: '1 1 auto',
                     }}
                   >
-                    <MdDelete color="#fff" size={18} />
-                  </RippleBox>
-                ) : (
-                  <RippleBox
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleDuplicate(mapId)
-                    }}
-                  >
-                    <MdCopyAll color="#fff" size={18} />
-                  </RippleBox>
-                )}
-              </ToggleButton>
-            </Grid>
-          ))}
-        </Grid>
-      </ToggleButtonGroup>
+                    <OverflowText
+                      text={R.pathOr(mapId, [mapId, 'name'], maps)}
+                    />
+                  </Typography>
+                  {R.pathOr(false, [mapId, 'duplicate'], maps) ? (
+                    <RippleBox
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleDelete(mapId)
+                      }}
+                    >
+                      <MdDelete color="#fff" size={18} />
+                    </RippleBox>
+                  ) : (
+                    <RippleBox
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleDuplicate(mapId)
+                      }}
+                    >
+                      <MdCopyAll color="#fff" size={18} />
+                    </RippleBox>
+                  )}
+                </ToggleButton>
+              </Grid>
+            ))}
+          </Grid>
+        </ToggleButtonGroup>
+      )}
     </Box>
   )
 })
