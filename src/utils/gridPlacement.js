@@ -1,0 +1,124 @@
+import * as R from 'ramda'
+
+// Grid placement is resolved line by line: each axis has a start and an end
+// line, and every source replaces only the lines it specifies. The result is
+// emitted as longhands only, so the declaration order of the styles that
+// reach the grid child no longer matters.
+
+const axes = {
+  column: {
+    shorthand: 'gridColumn',
+    start: 'gridColumnStart',
+    end: 'gridColumnEnd',
+  },
+  row: { shorthand: 'gridRow', start: 'gridRowStart', end: 'gridRowEnd' },
+}
+
+export const GRID_PLACEMENT_KEYS = [
+  'gridArea',
+  'gridColumn',
+  'gridColumnStart',
+  'gridColumnEnd',
+  'gridRow',
+  'gridRowStart',
+  'gridRowEnd',
+]
+
+const isUnset = (value) => value == null || value === ''
+
+const splitLines = (value) =>
+  String(value)
+    .split('/')
+    .map((line) => line.trim())
+
+const isSpan = (line) => /(^|\s)span(\s|$)/.test(line)
+
+// A named line or area, e.g. `kpi` (CSS keywords are not names)
+const isName = (line) =>
+  /^-?[A-Za-z_][\w-]*$/.test(line) && !['auto', 'span'].includes(line)
+
+// `gridColumn`/`gridRow`. A single value specifies only the lines it
+// clearly means, so it can combine with other sources:
+// - a bare span (`"span 2"`) is the end line, and keeps the start;
+// - a name (`"kpi"`) is both lines, as in CSS;
+// - anything else (`"2"`, `"auto"`) is the start line, and keeps the end.
+const parseAxisShorthand = (value) => {
+  const lines = splitLines(value)
+  if (lines.length === 2) return { start: lines[0], end: lines[1] }
+  if (lines.length !== 1 || lines[0] === '') return {}
+  const [line] = lines
+  if (isSpan(line)) return { end: line }
+  if (isName(line)) return { start: line, end: line }
+  return { start: line }
+}
+
+// `gridArea` specifies all four lines, completing omitted ones as CSS does:
+// a name repeats, anything else becomes `auto`
+const parseArea = (value) => {
+  const lines = splitLines(value)
+  if (lines.length > 4 || lines.includes('')) return null
+  const [rowStart, colStart = isName(rowStart) ? rowStart : 'auto'] = lines
+  const rowEnd = lines[2] ?? (isName(rowStart) ? rowStart : 'auto')
+  const colEnd = lines[3] ?? (isName(colStart) ? colStart : 'auto')
+  return {
+    row: { start: rowStart, end: rowEnd },
+    column: { start: colStart, end: colEnd },
+  }
+}
+
+const withoutUnset = R.reject(isUnset)
+
+// The lines a style specifies. Within one style, the more specific property
+// wins regardless of key order: `gridArea` < `gridColumn`/`gridRow` <
+// longhands. Malformed values specify nothing, as browsers ignore them.
+export const getStyleLines = (style) => {
+  const lines = { column: {}, row: {} }
+  if (style == null) return lines
+  const area = isUnset(style.gridArea) ? null : parseArea(style.gridArea)
+  for (const [axis, keys] of Object.entries(axes)) {
+    lines[axis] = {
+      ...area?.[axis],
+      ...(isUnset(style[keys.shorthand])
+        ? {}
+        : parseAxisShorthand(style[keys.shorthand])),
+      ...withoutUnset({ start: style[keys.start], end: style[keys.end] }),
+    }
+  }
+  return lines
+}
+
+// Resolves the placement of a grid child. Sources, from lowest to highest
+// priority:
+// 1. `propLevelStyle`: the style of the prop itself (`items[id]`);
+// 2. the layout keys `column`/`row`;
+// 3. `style`: the style of the layout item or grid.
+// Returns the four longhands that end up specified.
+export const getGridPlacement = ({ column, row, style, propLevelStyle }) => {
+  const keyLines = {
+    column: withoutUnset({ start: column }),
+    row: withoutUnset({ start: row }),
+  }
+  const propLevelLines = getStyleLines(propLevelStyle)
+  const styleLines = getStyleLines(style)
+  return R.pipe(
+    R.toPairs,
+    R.chain(([axis, keys]) => {
+      const lines = {
+        ...propLevelLines[axis],
+        ...keyLines[axis],
+        ...styleLines[axis],
+      }
+      return [
+        [keys.start, lines.start],
+        [keys.end, lines.end],
+      ]
+    }),
+    R.fromPairs,
+    withoutUnset
+  )(axes)
+}
+
+// Removes the placement keys from a style, so that they cannot override the
+// resolved placement
+export const omitGridPlacement = (style) =>
+  style == null ? style : R.omit(GRID_PLACEMENT_KEYS, style)

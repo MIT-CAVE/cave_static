@@ -1,9 +1,13 @@
 import { Box } from '@mui/material'
 import * as R from 'ramda'
 
-import Prop from './renderProp'
+import Prop, { getContainerFn } from './renderProp'
 
-import { layoutType } from '../../../utils/enums'
+import { layoutType, propContainer } from '../../../utils/enums'
+import {
+  getGridPlacement,
+  omitGridPlacement,
+} from '../../../utils/gridPlacement'
 import { resolveRichText } from '../../../utils/richText'
 
 import {
@@ -54,20 +58,34 @@ const renderItem = ({ layout: layoutItem, items, unusedItems, ...other }) => {
   const item = items[itemId]
   const layoutWidth = containerStyle?.width ?? width
   const layoutHeight = containerStyle?.height ?? height
+  // NOTE: `style` is deprecated and will be
+  // removed in v4.0.0 in favor of `containerStyle`
+  const itemContainerStyle = containerStyle ?? style
+  // The grid child is the container, or the prop itself when it has none
+  const hasContainer =
+    getContainerFn(
+      layoutItem.container ? { ...item, container: layoutItem.container } : item
+    ) !== propContainer.NONE
+  const placement = hasContainer
+    ? { style: itemContainerStyle, propLevelStyle: item.containerStyle }
+    : { style: propStyle, propLevelStyle: item.propStyle }
+  // The placement is resolved once and removed from the grid child's styles,
+  // so that their declaration order cannot override it
+  const omitPlacement = (isGridChild) =>
+    isGridChild ? omitGridPlacement : R.identity
   const prop = R.mergeLeft({
     id: itemId,
     key: layoutItem.id,
     layoutStyle: {
-      gridColumnStart: column,
-      gridRowStart: row,
+      ...getGridPlacement({ column, row, ...placement }),
       ...(layoutWidth != null && { width: layoutWidth }),
       ...(layoutHeight != null && { height: layoutHeight }),
     },
     // NOTE: `propStyle` will be renamed to `style` in v4.0.0
-    propStyle: propStyle ?? item.propStyle,
-    // NOTE: `style` is deprecated and will be
-    // removed in v4.0.0 in favor of `containerStyle`
-    containerStyle: containerStyle ?? style ?? item.containerStyle,
+    propStyle: omitPlacement(!hasContainer)(propStyle ?? item.propStyle),
+    containerStyle: omitPlacement(hasContainer)(
+      itemContainerStyle ?? item.containerStyle
+    ),
   })(item)
   return {
     unusedItems,
@@ -164,13 +182,12 @@ const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
           display: 'grid',
           gridTemplateColumns: `repeat(${numColumnsOptimal},minmax(max-content,${maxColWidth}))`,
           gridTemplateRows: `repeat(${numRowsOptimal},minmax(min-content,${maxRowHeight}))`,
-          gridColumnStart: column,
-          gridRowStart: row,
           gridAutoFlow,
           gap: 1.5,
           height,
           width,
-          ...style,
+          ...omitGridPlacement(style),
+          ...getGridPlacement({ column, row, style }),
         }}
       >
         {getLayoutItems({
