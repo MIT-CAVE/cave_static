@@ -158,7 +158,7 @@ export const getRendererFn = R.cond([
   ],
 ])
 
-const getContainerFn = R.cond([
+export const getContainerFn = R.cond([
   [R.has('container'), R.prop('container')],
   [
     R.both(
