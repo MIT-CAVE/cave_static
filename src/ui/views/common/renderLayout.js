@@ -75,14 +75,22 @@ const renderItem = ({ layout: layoutItem, items, unusedItems, ...other }) => {
   }
 }
 
-const getLayoutItems = ({ data, fillerItems, ...other }) =>
+// Children render in the order of `data`, and the props left out of the layout are
+// passed from one child to the next, so that each grid without `data` takes
+// the ones that the previous grids did not
+const getLayoutItems = ({ data, fillerItems, unusedItems, ...other }) =>
   R.pipe(
     sortedListById,
     R.concat(fillerItems),
-    R.map((layout) => {
-      const { component } = renderLayout({ layout, ...other })
-      return component
-    })
+    R.mapAccum((remainingItems, layout) => {
+      const { unusedItems: nextItems, component } = renderLayout({
+        layout,
+        unusedItems: remainingItems,
+        ...other,
+      })
+      return [nextItems, component]
+    }, unusedItems),
+    R.last
   )(data)
 
 const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
@@ -120,7 +128,16 @@ const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
     ],
   ])(maxHeightBy)
 
-  const numItems = R.pipe(R.defaultTo(unusedItems), R.values, R.length)(data)
+  // A grid without `data` shows the props left out of the layout. With a fixed
+  // size, it takes one per cell and leaves the rest to the next grid without
+  // `data`. Props that no such grid has room for are not shown.
+  const isFixedSize = numRows !== 'auto' && numColumns !== 'auto'
+  const numFillers = R.isNil(data)
+    ? isFixedSize
+      ? R.min(numRows * numColumns, unusedItems.length)
+      : unusedItems.length
+    : 0
+  const numItems = R.isNil(data) ? numFillers : R.length(R.values(data))
 
   const getMaxDimension = (prop) =>
     R.pipe(
@@ -142,9 +159,6 @@ const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
     getMaxDimension('column')
   )
 
-  const numFillers = R.isNil(data)
-    ? R.min(numColumnsOptimal * numRowsOptimal, numItems)
-    : 0
   const fillerItems = R.pipe(
     R.take(numFillers),
     R.map(R.pipe(R.objOf('itemId'), R.assoc('type', 'item'))),
