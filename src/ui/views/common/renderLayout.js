@@ -186,7 +186,6 @@ const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
       ? R.min(numRows * numColumns, unusedItems.length)
       : unusedItems.length
     : 0
-  const numItems = R.isNil(data) ? numFillers : R.length(R.values(data))
 
   // The tracks each child occupies, from its resolved placement (keys and
   // escape hatches alike). Filler items take a single cell each.
@@ -208,7 +207,7 @@ const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
   const getMinDimension = (axis) =>
     extents.reduce((min, extent) => Math.max(min, extent[axis].size), 1)
   const numCells = R.isNil(data)
-    ? numItems
+    ? numFillers
     : extents.reduce(
         (sum, extent) => sum + extent.column.size * extent.row.size,
         0
