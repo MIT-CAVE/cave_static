@@ -10,6 +10,9 @@ export const PANE_WIDTH = 450
 export const LEGEND_WIDE_WIDTH = 700
 export const LEGEND_SLIM_WIDTH = 400
 
+// Documented in cave_utils (`containerStyle` notes in `api_utils/general.py`)
+// and cave_app ("Prop minimum width" in the `layout-design` skill, and the
+// `compactSizing` pane of the `layout_sizing` example)
 export const PROP_MIN_WIDTH = 200
 
 export const MIN_ZOOM = 0
@@ -222,6 +225,40 @@ export const DEFAULT_MAP_PROJECTION_OBJECTS = {
 
 export const LINE_TYPES = { solid: [1, 0], dashed: [7, 3], dotted: [2, 2] }
 
+// The width that the menu in the top right corner of a chart covers (px): its
+// buttons (42) with their margins (2 x 4) and the padding of the menu (2 x 4),
+// and the 8px that the menu is moved from the edge when the layout is edited
+export const CHART_MENU_CLEARANCE = 66
+
+// The values of the controls of the charts that are not saved in them
+export const DEFAULT_SYNC_AXES = true
+export const DEFAULT_NUM_BUCKETS = 10
+
+// The charts whose x-axis can be sorted with the `Sort By` control
+export const SORTABLE_CHART_TYPES = [
+  chartVariant.BAR,
+  chartVariant.STACKED_BAR,
+  chartVariant.LINE,
+  chartVariant.AREA,
+  chartVariant.STACKED_AREA,
+  chartVariant.CUMULATIVE_LINE,
+  chartVariant.BOX_PLOT,
+  chartVariant.GAUGE,
+  chartVariant.HEATMAP,
+  chartVariant.SUNBURST,
+  chartVariant.TREEMAP,
+  chartVariant.WATERFALL,
+  chartVariant.STACKED_WATERFALL,
+  chartVariant.MIXED,
+]
+
+// The charts with controls below them (see `ChartControls`): the ones with
+// `Sort By`, `Sync Axes?` (`mixed`) or `Number of Buckets` (`distribution`)
+export const CHART_TYPES_WITH_CONTROLS = [
+  ...SORTABLE_CHART_TYPES,
+  chartVariant.DISTRIBUTION,
+]
+
 export const CHART_DEFAULTS = {
   chartType: chartVariant.BAR,
 }
@@ -235,9 +272,18 @@ export const NUMBER_FORMAT_KEY_PATHS = [
   'unit',
   'unitPlacement',
   'fallbackValue',
+  ['yAxis', 'precision'],
+  ['yAxis', 'trailingZeros'],
+  ['yAxis', 'notation'],
+  ['yAxis', 'notationDisplay'],
+]
+
+// Number format options that can only be set on a prop (not in `settings.defaults`)
+export const GRADIENT_FORMAT_KEY_PATHS = [
   ['gradient', 'precision'],
   ['gradient', 'notation'],
   ['gradient', 'notationDisplay'],
+  ['gradient', 'trailingZeros'],
 ]
 
 export const MESSAGE_SEVERITY_ORDER = ['error', 'warning', 'success', 'info']

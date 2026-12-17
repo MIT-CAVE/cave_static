@@ -1,6 +1,4 @@
-// eslint-disable-next-line import/no-unresolved
 import react from '@vitejs/plugin-react'
-// eslint-disable-next-line import/no-unresolved
 import { defineConfig, loadEnv, transformWithOxc } from 'vite'
 
 const jsxInJs = () => ({
@@ -25,7 +23,7 @@ export default defineConfig(({ mode, isPreview }) => {
   // Common server configuration for both `vite dev` and `vite preview`
   const commonServerConfig = {
     port: 3000,
-    host: true,
+    host: 'localhost',
     headers: {
       'Cross-Origin-Embedder-Policy': 'credentialless',
       'Cross-Origin-Opener-Policy': 'same-origin',

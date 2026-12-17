@@ -1,16 +1,29 @@
 import * as R from 'ramda'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
 import { FlexibleChart } from './BaseChart'
-import { useValueDisplayName } from './ChartContext'
+import { useChartControl, useValueDisplayName } from './ChartContext'
 
 import {
   CHART_FILL_ALPHA_HOVER,
   findColoring,
   getChartItemColor,
   getTintedItemStyle,
+  NumberFormat,
+  getYAxisLabelProps,
+  getYAxisNumberFormat,
 } from '../../../../utils'
+import {
+  CHART_MENU_CLEARANCE,
+  DEFAULT_SYNC_AXES,
+} from '../../../../utils/constants'
 import { markup, safeHtml } from '../../../../utils/html'
+
+// The right y-axis (labels and name) is drawn about 71px past the plot, and the
+// chart menu covers the rightmost `CHART_MENU_CLEARANCE` px of the chart. The
+// default margin (10% of the width) is not enough to keep them apart in all but
+// the widest charts.
+const GRID_RIGHT = 71 + CHART_MENU_CLEARANCE + 4
 
 const calculateAxesBounds = (leftData, rightData, syncAxes) => {
   const leftDataMin = Math.min(...R.filter(R.is(Number), leftData))
@@ -50,9 +63,11 @@ const MixedChart = ({
   leftVariant,
   rightVariant,
   colors,
+  leftNumberFormat,
+  rightNumberFormat,
 }) => {
   const getDisplayName = useValueDisplayName()
-  const [syncAxes, setSyncAxes] = useState(true)
+  const [syncAxes, setSyncAxes] = useChartControl('syncAxes', DEFAULT_SYNC_AXES)
   const hasSubgroups = Boolean(data && data[0] && 'children' in data[0])
   const xLabels = data ? R.pluck('name', data) : []
   const labels = R.pluck('label')(labelProps || [])
@@ -237,9 +252,23 @@ const MixedChart = ({
   ])
   if (R.isNil(calcData)) return []
 
-  const createYAxis = (name, rotate, min, max) => ({
+  // Without `yAxis*` formatting, the labels remain unformatted
+  const getAxisLabel = (numberFormat, min, max) =>
+    getYAxisNumberFormat(numberFormat)
+      ? {
+          axisLabel: {
+            formatter: getYAxisLabelProps(
+              numberFormat,
+              Math.max(Math.abs(min), Math.abs(max))
+            ).formatter,
+          },
+        }
+      : {}
+
+  const createYAxis = (name, rotate, min, max, numberFormat) => ({
     type: 'value',
     name,
+    ...getAxisLabel(numberFormat, min, max),
     nameGap: 45,
     min: min,
     max: max,
@@ -262,34 +291,48 @@ const MixedChart = ({
   })
 
   const options = {
+    grid: { right: GRID_RIGHT },
     xAxis: {
       type: 'category',
       data: xLabels,
       name: xAxisLabel,
     },
     yAxis: [
-      createYAxis(leftLabel, 90, calcData.leftMin, calcData.leftMax),
-      createYAxis(rightLabel, -90, calcData.rightMin, calcData.rightMax),
+      createYAxis(
+        leftLabel,
+        90,
+        calcData.leftMin,
+        calcData.leftMax,
+        leftNumberFormat
+      ),
+      createYAxis(
+        rightLabel,
+        -90,
+        calcData.rightMin,
+        calcData.rightMax,
+        rightNumberFormat
+      ),
     ],
     series: calcData.series,
     tooltip: {
       formatter: (params) =>
         markup`<div style="margin-bottom: 3px"><strong>${getDisplayName(params[0].name)}</strong></div>
           ${params.map(
-            ({ marker, seriesName, value }) =>
+            ({ marker, seriesName, seriesIndex, value }) =>
               markup`<div style="display: flex">
                   <div style="flex: 1 1 auto; margin-right: 32px">${safeHtml(marker)} ${getDisplayName(seriesName)}</div>
-                  <div><strong>${value}</strong></div>
+                  <div><strong>${NumberFormat.format(
+                    value,
+                    (calcData.series[seriesIndex]?.yAxisIndex === 1
+                      ? rightNumberFormat
+                      : leftNumberFormat) ?? {}
+                  )}</strong></div>
                 </div>`
           )}`.toString(),
     },
   }
   return (
-    <FlexibleChart
-      sortable
-      {...{ options, syncAxes }}
-      onSyncAxesChange={setSyncAxes}
-    />
+    <FlexibleChart {...{ options, syncAxes }} onSyncAxesChange={setSyncAxes} />
   )
 }
 

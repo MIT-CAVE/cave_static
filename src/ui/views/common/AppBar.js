@@ -1,20 +1,23 @@
-import { Box, Divider, IconButton, Tab, Tabs } from '@mui/material'
+import { Box, Divider, IconButton, Tab, Tabs, Tooltip } from '@mui/material'
 import * as R from 'ramda'
 import { memo, useCallback, useRef, useState, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 
 import { sendCommand } from '../../../data/data'
-import { mutateLocal } from '../../../data/local'
+import { deleteLocal, mutateLocal } from '../../../data/local'
 import {
   selectCurrentPage,
+  selectOpenModal,
   selectSync,
   selectSessionLoading,
   selectIgnoreLoading,
   selectDataLoading,
+  selectLocalPanes,
+  selectPanes,
+  selectPanesData,
 } from '../../../data/selectors'
 import { APP_BAR_WIDTH } from '../../../utils/constants'
 import { paneId } from '../../../utils/enums'
-import { useMutateState } from '../../../utils/hooks'
 
 import { FetchedIcon } from '../../compound'
 
@@ -59,6 +62,12 @@ const styles = {
       },
     }),
   },
+  // Keep the session button above the `Loader` backdrop (zIndex 2000) so users
+  // can open the session pane and switch sessions during long-running commands
+  sessionTab: {
+    position: 'relative',
+    zIndex: 2001,
+  },
   tabBtn: {
     alignSelf: 'center',
   },
@@ -81,14 +90,35 @@ const nonSx = {
 }
 
 //Wrappers stop Tabs from passing props that cannot be read and cause errors
-const ButtonInTabs = ({ icon, color, disabled, onClick, sx = [] }) => (
-  <IconButton
-    size="large"
-    sx={[styles.tabBtn, ...forceArray(sx)]}
-    {...{ onClick, disabled }}
-  >
-    <FetchedIcon size={35} color={color} iconName={icon} />
-  </IconButton>
+const ButtonInTabs = ({
+  icon,
+  color,
+  disabled,
+  onClick,
+  label,
+  placement,
+  sx = [],
+  ...props
+}) => (
+  // Disabled buttons cannot trigger tooltips, so hide it while loading
+  <Tooltip title={disabled ? '' : label} {...{ placement }}>
+    <IconButton
+      size="large"
+      aria-label={label}
+      sx={[styles.tabBtn, ...forceArray(sx)]}
+      {...{ onClick, disabled }}
+      {...props}
+    >
+      <FetchedIcon size={35} color={color} iconName={icon} />
+    </IconButton>
+  </Tooltip>
+)
+
+// Tooltip passes the props injected by Tabs through to the Tab
+const TabWithTooltip = ({ label, placement, ...props }) => (
+  <Tooltip title={props.disabled ? '' : label} {...{ placement }}>
+    <Tab aria-label={label} {...props} />
+  </Tooltip>
 )
 
 const getAppBarItem = ({
@@ -96,10 +126,14 @@ const getAppBarItem = ({
   key,
   pin,
   currentPage,
+  openModal,
   changePane,
   sync,
   loading,
+  isLoading,
   dispatch,
+  label,
+  placement,
 }) => {
   const color = R.prop('color', obj)
   const type = R.prop('type', obj)
@@ -108,8 +142,12 @@ const getAppBarItem = ({
   const path = ['pages', 'currentPage']
 
   return key === paneId.SESSION || key === paneId.APP_SETTINGS ? (
-    <Tab
-      sx={styles.tab}
+    <TabWithTooltip
+      {...{ label, placement }}
+      sx={[
+        styles.tab,
+        key === paneId.SESSION && isLoading && styles.sessionTab,
+      ]}
       key={key}
       value={key}
       disabled={key === paneId.SESSION ? false : loading}
@@ -127,13 +165,16 @@ const getAppBarItem = ({
     variant === 'modal' ? (
       <ButtonInTabs
         key={key}
-        {...{ icon, color }}
+        {...{ icon, color, label, placement }}
+        // Opts out of `useModalClickAway`: this button owns the toggle, so
+        // the click-away close and this handler can't race on one click
+        data-modal-toggle="true"
         disabled={loading}
         onClick={() => {
           dispatch(
             mutateLocal({
               path: ['panes', 'paneState', 'center'],
-              value: { open: key, type: 'pane' },
+              value: openModal === key ? {} : { open: key, type: 'pane' },
               sync: !includesPath(R.values(sync), [
                 'panes',
                 'paneState',
@@ -145,7 +186,8 @@ const getAppBarItem = ({
       />
     ) : (
       // default panes to wall
-      <Tab
+      <TabWithTooltip
+        {...{ label, placement }}
         sx={styles.tab}
         key={key}
         value={key}
@@ -164,7 +206,7 @@ const getAppBarItem = ({
   ) : type === 'button' ? (
     <ButtonInTabs
       key={key}
-      {...{ icon, color }}
+      {...{ icon, color, label, placement }}
       disabled={loading}
       onClick={() => {
         dispatch(
@@ -184,7 +226,7 @@ const getAppBarItem = ({
   ) : type === 'page' ? (
     <ButtonInTabs
       key={key}
-      {...{ icon, color }}
+      {...{ icon, color, label, placement }}
       disabled={loading}
       sx={[
         styles.navBtn,
@@ -211,10 +253,14 @@ const getAppBarItem = ({
 const AppBar = ({ appBar, open, pin, side, source }) => {
   const dispatch = useDispatch()
   const currentPage = useSelector(selectCurrentPage)
+  const openModal = useSelector(selectOpenModal)
   const sessionLoading = useSelector(selectSessionLoading)
   const dataLoading = useSelector(selectDataLoading)
   const ignoreLoading = useSelector(selectIgnoreLoading)
   const sync = useSelector(selectSync)
+  const panesData = useSelector(selectPanesData)
+  const serverPanes = useSelector(selectPanes)
+  const localPanes = useSelector(selectLocalPanes)
 
   const waitTimeout = useRef(0)
   const [loading, setLoading] = useState(false)
@@ -254,16 +300,78 @@ const AppBar = ({ appBar, open, pin, side, source }) => {
     [appBar, open]
   )
 
-  const changePane = useMutateState(
-    (pane) => ({
-      path: ['panes', 'paneState', side],
-      value: {
-        pin, // Preserves state of a pinned pane
-        ...(open === pane ? {} : { open: pane }),
-      },
-      sync: !includesPath(R.values(sync), ['panes', 'paneState', side]),
-    }),
-    [sync, open, pin, side]
+  const isLoading = Boolean(dataLoading || sessionLoading || ignoreLoading)
+  const serverSideOpen = serverPanes?.paneState?.[side]?.open
+  const hasLocalSideState = localPanes?.paneState?.[side] !== undefined
+
+  const changePane = useCallback(
+    (pane) => {
+      const path = ['panes', 'paneState', side]
+      const isSynced = !includesPath(R.values(sync), path)
+      const isClosing = pane == null || open === pane
+
+      // Keep the session pane local-only so it works while the session is
+      // locked and never races with synced modal mutations.
+      if (pane === paneId.SESSION && !isClosing) {
+        dispatch(
+          mutateLocal({
+            path,
+            value: { pin, open: paneId.SESSION },
+            sync: false,
+          })
+        )
+        // If another synced pane is open on this side, close it on the server
+        // so closing the session pane later does not uncover it.
+        if (isSynced && !isLoading && serverSideOpen) {
+          dispatch(mutateLocal({ path, value: { pin }, sync: true }))
+        }
+        return
+      }
+
+      if (open === paneId.SESSION) {
+        if (isSynced) {
+          if (isClosing) {
+            if (isLoading && serverSideOpen) {
+              dispatch(mutateLocal({ path, value: {}, sync: false }))
+            } else {
+              dispatch(deleteLocal({ path }))
+              if (serverSideOpen) {
+                dispatch(mutateLocal({ path, value: { pin }, sync: true }))
+              }
+            }
+            return
+          }
+          dispatch(deleteLocal({ path }))
+        } else if (isClosing) {
+          dispatch(mutateLocal({ path, value: { pin }, sync: false }))
+          return
+        }
+      } else if (isSynced && hasLocalSideState) {
+        // Clear any lingering local override before mutating a synced pane
+        dispatch(deleteLocal({ path }))
+      }
+
+      dispatch(
+        mutateLocal({
+          path,
+          value: {
+            pin, // Preserves state of a pinned pane
+            ...(isClosing ? {} : { open: pane }),
+          },
+          sync: isSynced,
+        })
+      )
+    },
+    [
+      dispatch,
+      sync,
+      open,
+      pin,
+      side,
+      isLoading,
+      serverSideOpen,
+      hasLocalSideState,
+    ]
   )
 
   const mapAppBarItems = R.pipe(
@@ -273,10 +381,16 @@ const AppBar = ({ appBar, open, pin, side, source }) => {
         pin,
         obj,
         currentPage,
+        openModal,
         changePane,
         sync,
         loading,
+        isLoading,
         dispatch,
+        // Use the item name, then the linked pane name, otherwise the item key
+        label:
+          R.propOr('', 'name', obj) || R.pathOr(key, [key, 'name'], panesData),
+        placement: side === 'right' ? 'left' : 'right',
       })
     ),
     R.values

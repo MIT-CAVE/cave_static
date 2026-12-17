@@ -13,6 +13,7 @@ import {
   selectRichTextDefault,
   selectNumberFormatPropsFn,
 } from '../../../data/selectors'
+import { SORTABLE_CHART_TYPES } from '../../../utils/constants'
 import { chartVariant } from '../../../utils/enums'
 import {
   escapeRichText,
@@ -40,7 +41,13 @@ const styles = {
   },
 }
 
-const DashboardGlobalOutput = ({ chartObj, path }) => {
+const DashboardGlobalOutput = ({
+  chartObj,
+  path,
+  showControls = true,
+  controlValues,
+  onControlValueChange,
+}) => {
   const dispatch = useDispatch()
   const globalOutputs = useSelector(selectAssociatedData)
   const numberFormatDefault = useSelector(selectNumberFormat)
@@ -64,8 +71,24 @@ const DashboardGlobalOutput = ({ chartObj, path }) => {
       path,
       chartHoverOrder,
       xAxisOrder,
+      sortable: SORTABLE_CHART_TYPES.includes(chartObj.chartType),
+      maximized: Boolean(chartObj.maximized),
+      controlsVisible: showControls,
+      controlValues,
+      onControlValueChange,
     }),
-    [chartObj.title, chartRichText, path, chartHoverOrder, xAxisOrder]
+    [
+      chartObj.title,
+      chartObj.chartType,
+      chartObj.maximized,
+      chartRichText,
+      path,
+      chartHoverOrder,
+      xAxisOrder,
+      showControls,
+      controlValues,
+      onControlValueChange,
+    ]
   )
 
   const props = addValuesToProps(

@@ -55,6 +55,7 @@ export default defineConfig((env) => {
           'mui-color-input',
           'react-draggable',
           'react-grid-layout',
+          'react-grid-layout/core',
           'react-icons/ai',
           'react-icons/bs',
           'react-icons/fa',
@@ -91,6 +92,9 @@ export default defineConfig((env) => {
             ],
             test: {
               name: 'storybook',
+              // Map stories wait on several WebGL maps in sequence, which is
+              // slow with software rendering (`--disable-gpu`) in headless
+              testTimeout: 40000,
               browser: {
                 enabled: true,
                 provider: playwright({
