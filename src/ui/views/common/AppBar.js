@@ -4,7 +4,7 @@ import { memo, useCallback, useRef, useState, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 
 import { sendCommand } from '../../../data/data'
-import { mutateLocal } from '../../../data/local'
+import { deleteLocal, mutateLocal } from '../../../data/local'
 import {
   selectCurrentPage,
   selectOpenModal,
@@ -12,11 +12,12 @@ import {
   selectSessionLoading,
   selectIgnoreLoading,
   selectDataLoading,
+  selectLocalPanes,
+  selectPanes,
   selectPanesData,
 } from '../../../data/selectors'
 import { APP_BAR_WIDTH } from '../../../utils/constants'
 import { paneId } from '../../../utils/enums'
-import { useMutateState } from '../../../utils/hooks'
 
 import { FetchedIcon } from '../../compound'
 
@@ -60,6 +61,12 @@ const styles = {
         bgcolor: 'transparent',
       },
     }),
+  },
+  // Keep the session button above the `Loader` backdrop (zIndex 2000) so users
+  // can open the session pane and switch sessions during long-running commands
+  sessionTab: {
+    position: 'relative',
+    zIndex: 2001,
   },
   tabBtn: {
     alignSelf: 'center',
@@ -123,6 +130,7 @@ const getAppBarItem = ({
   changePane,
   sync,
   loading,
+  isLoading,
   dispatch,
   label,
   placement,
@@ -136,7 +144,10 @@ const getAppBarItem = ({
   return key === paneId.SESSION || key === paneId.APP_SETTINGS ? (
     <TabWithTooltip
       {...{ label, placement }}
-      sx={styles.tab}
+      sx={[
+        styles.tab,
+        key === paneId.SESSION && isLoading && styles.sessionTab,
+      ]}
       key={key}
       value={key}
       disabled={key === paneId.SESSION ? false : loading}
@@ -248,6 +259,8 @@ const AppBar = ({ appBar, open, pin, side, source }) => {
   const ignoreLoading = useSelector(selectIgnoreLoading)
   const sync = useSelector(selectSync)
   const panesData = useSelector(selectPanesData)
+  const serverPanes = useSelector(selectPanes)
+  const localPanes = useSelector(selectLocalPanes)
 
   const waitTimeout = useRef(0)
   const [loading, setLoading] = useState(false)
@@ -287,16 +300,78 @@ const AppBar = ({ appBar, open, pin, side, source }) => {
     [appBar, open]
   )
 
-  const changePane = useMutateState(
-    (pane) => ({
-      path: ['panes', 'paneState', side],
-      value: {
-        pin, // Preserves state of a pinned pane
-        ...(open === pane ? {} : { open: pane }),
-      },
-      sync: !includesPath(R.values(sync), ['panes', 'paneState', side]),
-    }),
-    [sync, open, pin, side]
+  const isLoading = Boolean(dataLoading || sessionLoading || ignoreLoading)
+  const serverSideOpen = serverPanes?.paneState?.[side]?.open
+  const hasLocalSideState = localPanes?.paneState?.[side] !== undefined
+
+  const changePane = useCallback(
+    (pane) => {
+      const path = ['panes', 'paneState', side]
+      const isSynced = !includesPath(R.values(sync), path)
+      const isClosing = pane == null || open === pane
+
+      // Keep the session pane local-only so it works while the session is
+      // locked and never races with synced modal mutations.
+      if (pane === paneId.SESSION && !isClosing) {
+        dispatch(
+          mutateLocal({
+            path,
+            value: { pin, open: paneId.SESSION },
+            sync: false,
+          })
+        )
+        // If another synced pane is open on this side, close it on the server
+        // so closing the session pane later does not uncover it.
+        if (isSynced && !isLoading && serverSideOpen) {
+          dispatch(mutateLocal({ path, value: { pin }, sync: true }))
+        }
+        return
+      }
+
+      if (open === paneId.SESSION) {
+        if (isSynced) {
+          if (isClosing) {
+            if (isLoading && serverSideOpen) {
+              dispatch(mutateLocal({ path, value: {}, sync: false }))
+            } else {
+              dispatch(deleteLocal({ path }))
+              if (serverSideOpen) {
+                dispatch(mutateLocal({ path, value: { pin }, sync: true }))
+              }
+            }
+            return
+          }
+          dispatch(deleteLocal({ path }))
+        } else if (isClosing) {
+          dispatch(mutateLocal({ path, value: { pin }, sync: false }))
+          return
+        }
+      } else if (isSynced && hasLocalSideState) {
+        // Clear any lingering local override before mutating a synced pane
+        dispatch(deleteLocal({ path }))
+      }
+
+      dispatch(
+        mutateLocal({
+          path,
+          value: {
+            pin, // Preserves state of a pinned pane
+            ...(isClosing ? {} : { open: pane }),
+          },
+          sync: isSynced,
+        })
+      )
+    },
+    [
+      dispatch,
+      sync,
+      open,
+      pin,
+      side,
+      isLoading,
+      serverSideOpen,
+      hasLocalSideState,
+    ]
   )
 
   const mapAppBarItems = R.pipe(
@@ -310,6 +385,7 @@ const AppBar = ({ appBar, open, pin, side, source }) => {
         changePane,
         sync,
         loading,
+        isLoading,
         dispatch,
         // Use the item name, then the linked pane name, otherwise the item key
         label:

@@ -50,6 +50,16 @@ const styles = {
     minWidth: 0,
     minHeight: 0,
   },
+  // Flex wrapper below `DockBar` holding `overlay` and `workspace` as siblings
+  // without creating a stacking context, so `overlay` (zIndex 2001) paints
+  // above the `Loader` backdrop (zIndex 2000) while still anchoring below
+  // `DockBar`.
+  workspaceArea: {
+    position: 'relative',
+    flex: '1 1 auto',
+    minHeight: 0,
+    minWidth: 0,
+  },
   // Wraps everything below DockBar (Dashboard, Panes, AppModal, Draggables).
   // `contain: 'layout'` makes this box the containing block for every
   // `position: fixed` descendant (CSS Containment spec) — Drawer's paper
@@ -59,16 +69,15 @@ const styles = {
   workspace: {
     position: 'relative',
     contain: 'layout',
-    flex: '1 1 auto',
+    height: '100%',
     minHeight: 0,
     minWidth: 0,
   },
   // Pass-through layer above the `Loader` backdrop (zIndex 2000). `workspace`
   // is a stacking context painted below the backdrop, so anything that must
-  // stay usable while loading (the notifications) is portaled in here.
-  // `page` and `workspace` share their bottom/right edges, so draggables keep
-  // their anchor. `contain: 'layout'` keeps `position: fixed` descendants
-  // anchored to this box, as they are to `workspace`.
+  // stay usable while loading (notifications and the session pane) is portaled
+  // in here. `contain: 'layout'` keeps `position: fixed` descendants anchored
+  // to this box (below `DockBar`), as they are to `workspace`.
   overlay: {
     position: 'absolute',
     inset: 0,
@@ -87,6 +96,7 @@ const styles = {
     position: 'absolute',
     height: '100vh',
     top: 0,
+    zIndex: 2001,
   },
 }
 
@@ -229,21 +239,23 @@ const App = () => {
           <LocalizationProvider dateAdapter={AdapterDayjs}>
             <Box sx={styles.page}>
               <Loader />
-              <Box ref={setOverlay} sx={styles.overlay} />
 
               <ErrorBoundary fallback={<SessionPane />}>
                 {anyDraggableDocked && <DockBar />}
-                <Box ref={setWorkspace} sx={styles.workspace}>
-                  <ModalContainerContext value={workspace}>
-                    <Box sx={styles.content}>
-                      <Dashboard />
-                    </Box>
-                    <Panes />
-                    <AppModal />
-                    <OverlayContainerContext value={overlay}>
-                      <Draggables />
-                    </OverlayContainerContext>
-                  </ModalContainerContext>
+                <Box sx={styles.workspaceArea}>
+                  <Box ref={setOverlay} sx={styles.overlay} />
+                  <Box ref={setWorkspace} sx={styles.workspace}>
+                    <ModalContainerContext value={workspace}>
+                      <OverlayContainerContext value={overlay}>
+                        <Box sx={styles.content}>
+                          <Dashboard />
+                        </Box>
+                        <Panes />
+                        <AppModal />
+                        <Draggables />
+                      </OverlayContainerContext>
+                    </ModalContainerContext>
+                  </Box>
                 </Box>
               </ErrorBoundary>
             </Box>
