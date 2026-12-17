@@ -4,7 +4,7 @@ import { StyledEngineProvider } from '@mui/material/styles'
 import { LocalizationProvider } from '@mui/x-date-pickers'
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
 import * as R from 'ramda'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 
 import { mutateLocal } from './data/local'
@@ -20,8 +20,10 @@ import {
   selectSync,
 } from './data/selectors'
 import { ErrorBoundary } from './ui/compound'
+import { OverlayContainerContext } from './ui/draggables'
 import DockBar from './ui/draggables/DockBar'
 import Draggables from './ui/draggables/Draggables'
+import { ModalContainerContext } from './ui/views/common/BaseModal'
 import Loader from './ui/views/common/Loader'
 import { AppModal } from './ui/views/common/Modal'
 import renderAppPane from './ui/views/common/Pane'
@@ -48,6 +50,16 @@ const styles = {
     minWidth: 0,
     minHeight: 0,
   },
+  // Flex wrapper below `DockBar` holding `overlay` and `workspace` as siblings
+  // without creating a stacking context, so `overlay` (zIndex 2001) paints
+  // above the `Loader` backdrop (zIndex 2000) while still anchoring below
+  // `DockBar`.
+  workspaceArea: {
+    position: 'relative',
+    flex: '1 1 auto',
+    minHeight: 0,
+    minWidth: 0,
+  },
   // Wraps everything below DockBar (Dashboard, Panes, AppModal, Draggables).
   // `contain: 'layout'` makes this box the containing block for every
   // `position: fixed` descendant (CSS Containment spec) — Drawer's paper
@@ -57,9 +69,21 @@ const styles = {
   workspace: {
     position: 'relative',
     contain: 'layout',
-    flex: '1 1 auto',
+    height: '100%',
     minHeight: 0,
     minWidth: 0,
+  },
+  // Pass-through layer above the `Loader` backdrop (zIndex 2000). `workspace`
+  // is a stacking context painted below the backdrop, so anything that must
+  // stay usable while loading (notifications and the session pane) is portaled
+  // in here. `contain: 'layout'` keeps `position: fixed` descendants anchored
+  // to this box (below `DockBar`), as they are to `workspace`.
+  overlay: {
+    position: 'absolute',
+    inset: 0,
+    zIndex: 2001,
+    pointerEvents: 'none',
+    contain: 'layout',
   },
   content: {
     position: 'relative',
@@ -72,6 +96,7 @@ const styles = {
     position: 'absolute',
     height: '100vh',
     top: 0,
+    zIndex: 2001,
   },
 }
 
@@ -136,6 +161,10 @@ const SessionPane = () => (
 
 const App = () => {
   const dispatch = useDispatch()
+  // The element `BaseModal`s are portaled into (see `ModalContainerContext`)
+  const [workspace, setWorkspace] = useState(null)
+  // The element notifications are portaled into (see `OverlayContainerContext`)
+  const [overlay, setOverlay] = useState(null)
   const currentPage = useSelector(selectCurrentPage)
   const appBarData = useSelector(selectAppBarData)
   const appBarViews = useSelector(selectDemoViews)
@@ -213,13 +242,20 @@ const App = () => {
 
               <ErrorBoundary fallback={<SessionPane />}>
                 {anyDraggableDocked && <DockBar />}
-                <Box sx={styles.workspace}>
-                  <Box sx={styles.content}>
-                    <Dashboard />
+                <Box sx={styles.workspaceArea}>
+                  <Box ref={setOverlay} sx={styles.overlay} />
+                  <Box ref={setWorkspace} sx={styles.workspace}>
+                    <ModalContainerContext value={workspace}>
+                      <OverlayContainerContext value={overlay}>
+                        <Box sx={styles.content}>
+                          <Dashboard />
+                        </Box>
+                        <Panes />
+                        <AppModal />
+                        <Draggables />
+                      </OverlayContainerContext>
+                    </ModalContainerContext>
                   </Box>
-                  <Panes />
-                  <AppModal />
-                  <Draggables />
                 </Box>
               </ErrorBoundary>
             </Box>

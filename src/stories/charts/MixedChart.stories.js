@@ -1,5 +1,4 @@
 import { configureStore } from '@reduxjs/toolkit'
-import React from 'react'
 import { Provider } from 'react-redux'
 
 import { MixedChart } from '../../ui/charts'
@@ -52,5 +51,14 @@ export const SimpleMixedChart = {
       revenue: { precision: 0, unit: '$k' },
       margin: { precision: 1, unit: '%' },
     },
+  },
+}
+
+// Each axis takes the `yAxis` formatting of its own stat
+export const FormattedYAxes = {
+  args: {
+    ...SimpleMixedChart.args,
+    leftNumberFormat: { yAxis: { notation: 'compact', precision: 1 } },
+    rightNumberFormat: { yAxis: { precision: 1, trailingZeros: true } },
   },
 }
