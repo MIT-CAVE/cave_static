@@ -50,6 +50,46 @@ export const getNewStopHighlightSx = (inset, borderRadius = 0) => ({
   },
 })
 
+/**
+ * Smoothly scrolls `element` into view within its closest scrollable ancestor,
+ * along the given axis. Unlike `Element.scrollIntoView`, no other ancestor is
+ * scrolled, which would shift `overflow: hidden` boxes, such as the app shell
+ * or the page embedding the app in an iframe.
+ *
+ * @param {?Element} element - The element to bring into view.
+ * @param {'x'|'y'} axis - The axis to scroll along.
+ * @param {'center'|'nearest'} align - `'center'` the element, or move it only
+ * as much as needed to be visible (`'nearest'`).
+ */
+export const scrollWithinParent = (element, axis, align) => {
+  const isX = axis === 'x'
+  let container = element?.parentElement
+  while (container) {
+    const style = window.getComputedStyle(container)
+    const overflow = isX ? style.overflowX : style.overflowY
+    const overflows = isX
+      ? container.scrollWidth > container.clientWidth
+      : container.scrollHeight > container.clientHeight
+    if (overflows && (overflow === 'auto' || overflow === 'scroll')) break
+    container = container.parentElement
+  }
+  if (!container) return
+
+  const start = isX ? 'left' : 'top'
+  const end = isX ? 'right' : 'bottom'
+  const rect = element.getBoundingClientRect()
+  const box = container.getBoundingClientRect()
+  const toStart = rect[start] - box[start]
+  const toEnd = rect[end] - box[end]
+  const delta =
+    align === 'center'
+      ? (toStart + toEnd) / 2
+      : toStart < 0
+        ? toStart
+        : Math.max(toEnd, 0)
+  container.scrollBy({ [start]: delta, behavior: 'smooth' })
+}
+
 const ToggleMenuItem = ({ disabled, label, value, onClick }) => (
   <MenuItem {...{ disabled }}>
     <FormControlLabel

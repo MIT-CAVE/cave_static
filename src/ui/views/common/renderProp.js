@@ -158,7 +158,7 @@ export const getRendererFn = R.cond([
   ],
 ])
 
-const getContainerFn = R.cond([
+export const getContainerFn = R.cond([
   [R.has('container'), R.prop('container')],
   [
     R.both(
@@ -193,8 +193,14 @@ export const PropWrapper = ({ prop, children }) => {
   const containerProps = R.applySpec({
     title: R.converge(R.defaultTo, [R.prop('id'), R.prop('name')]),
     subtitle: R.prop('subtitle'),
-    tooltipContent: R.prop('help'),
+    // Head props render their own help button (see `PropHead`)
+    tooltipContent: R.ifElse(
+      R.propEq(propId.HEAD, 'type'),
+      R.always(undefined),
+      R.prop('help')
+    ),
     richText: R.prop('richText'),
+    placement: R.prop('placement'),
     unit: R.propOr(numberFormatDefault.unit, 'unit'),
     type: getContainerFn,
     marquee: R.prop('marquee'),
