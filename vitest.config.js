@@ -55,6 +55,7 @@ export default defineConfig((env) => {
           'mui-color-input',
           'react-draggable',
           'react-grid-layout',
+          'react-grid-layout/core',
           'react-icons/ai',
           'react-icons/bs',
           'react-icons/fa',
