@@ -276,6 +276,15 @@ export const SessionUsableWhileLoading = {
     const otherSession = await canvas.findByText('Other Session')
     expect(otherSession).toBeVisible()
     expect(backdrop.contains(hitAtCenter(otherSession))).toBe(false)
+
+    // Clicking away on the backdrop outside the pane closes the session pane
+    const dashboard = canvas.getByTestId('dashboard')
+    const { right, top, height } = dashboard.getBoundingClientRect()
+    await userEvent.pointer({
+      keys: '[MouseLeft]',
+      coords: { x: right - 20, y: top + height / 2 },
+    })
+    await waitFor(() => expect(canvas.queryByText('Other Session')).toBeNull())
   },
 }
 
@@ -317,5 +326,111 @@ export const SessionHiddenWhileLoading = {
     })
 
     expect(canvas.queryByRole('tab', { name: 'Session' })).toBeNull()
+  },
+}
+
+// When session data has not arrived yet, the Session pane opens locally (even
+// when paneState is synced) and shows a loading spinner instead of a blank pane
+export const SessionPaneShowsSpinnerWhileFetching = {
+  render: () => <AppBarLoadingLayout />,
+  parameters: {
+    layoutWidth: 'full',
+    initData: {
+      appBar: {
+        data: {
+          session: { bar: 'upperLeft', icon: 'md/MdApi', type: 'session' },
+        },
+        order: ['session'],
+      },
+    },
+    preloadedState: {
+      utilities: {
+        loading: {
+          session_loading: false,
+          data_loading: false,
+        },
+        sessions: {
+          session_id: 99,
+          data: {},
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    const sessionTab = canvas.getByRole('tab', { name: 'Session' })
+    await userEvent.click(sessionTab)
+
+    await expect(await canvas.findByRole('progressbar')).toBeVisible()
+
+    // Clicking the Session tab again closes it cleanly
+    await userEvent.click(sessionTab)
+    await waitFor(() => expect(canvas.queryByRole('progressbar')).toBeNull())
+
+    // Opening again and clicking away outside the pane closes it too
+    await userEvent.click(sessionTab)
+    await expect(await canvas.findByRole('progressbar')).toBeVisible()
+    const dashboard = canvas.getByTestId('dashboard')
+    const { right, top, height } = dashboard.getBoundingClientRect()
+    await userEvent.pointer({
+      keys: '[MouseLeft]',
+      coords: { x: right - 20, y: top + height / 2 },
+    })
+    await waitFor(() => expect(canvas.queryByRole('progressbar')).toBeNull())
+  },
+}
+
+// If a server pane (e.g. settings) was already open before opening the session
+// pane during loading, closing the session pane must not uncover it
+export const SessionCloseDoesNotUncoverPreviousPane = {
+  render: () => <AppBarLoadingLayout />,
+  parameters: {
+    layoutWidth: 'full',
+    initData: {
+      appBar: {
+        data: {
+          session: { bar: 'upperLeft', icon: 'md/MdApi', type: 'session' },
+          settings: {
+            bar: 'upperLeft',
+            icon: 'md/MdOutlineSettings',
+            type: 'settings',
+          },
+        },
+        order: ['session', 'settings'],
+      },
+      panes: {
+        paneState: {
+          left: { open: 'settings', pin: false },
+        },
+      },
+    },
+    preloadedState: {
+      utilities: {
+        loading: {
+          session_loading: true,
+          data_loading: false,
+        },
+        sessions: mockSessions,
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    await waitFor(() => {
+      const element = document.querySelector('.MuiBackdrop-root')
+      expect(element).not.toBeNull()
+      expect(getComputedStyle(element).visibility).toBe('visible')
+    })
+
+    const sessionTab = canvas.getByRole('tab', { name: 'Session' })
+    await userEvent.click(sessionTab)
+    await expect(await canvas.findByText('Other Session')).toBeVisible()
+
+    // Closing the session pane does not uncover the settings pane underneath
+    await userEvent.click(sessionTab)
+    await waitFor(() => expect(canvas.queryByText('Other Session')).toBeNull())
+    expect(canvas.queryByText('Settings')).toBeNull()
   },
 }

@@ -96,6 +96,7 @@ const styles = {
     position: 'absolute',
     height: '100vh',
     top: 0,
+    zIndex: 2001,
   },
 }
 
