@@ -556,7 +556,7 @@ const ActionModal = ({ open, label, confirmText, onConfirm, onCancel }) => {
       open={open}
       label={label}
       slotProps={{
-        root: { sx: { zIndex: 2001 } },
+        root: { sx: { zIndex: 2001, pointerEvents: 'auto' } },
         paper: { sx: { zIndex: 2001, height: 'auto', width: '500px' } },
       }}
       onClose={onCancel}

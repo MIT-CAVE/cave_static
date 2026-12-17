@@ -1,9 +1,11 @@
 import { ClickAwayListener, Box } from '@mui/material'
 import * as R from 'ramda'
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useContext } from 'react'
+import { createPortal } from 'react-dom'
 import { useDispatch, useSelector } from 'react-redux'
 
 import AppBar from './AppBar'
+import { ModalContainerContext } from './BaseModal'
 import renderAppPane from './Pane'
 
 import { mutateLocal } from '../../../data/local'
@@ -25,7 +27,10 @@ import {
   selectVirtualKeyboard,
 } from '../../../data/selectors'
 import { APP_BAR_WIDTH, PANE_WIDTH } from '../../../utils/constants'
+import { paneId } from '../../../utils/enums'
 import { isVirtualKeyboardOpenOnPointerDown } from '../../../utils/hooks'
+
+import { OverlayContainerContext } from '../../draggables'
 
 import { includesPath } from '../../../utils'
 
@@ -39,6 +44,10 @@ const styles = {
     // height, so the pane starts below the dock bar instead of behind it.
     height: '100%',
     top: 0,
+  },
+  // The overlay the session pane is portaled into is pass-through (see `App.js`)
+  overlayPane: {
+    pointerEvents: 'auto',
   },
 }
 
@@ -102,6 +111,7 @@ const Panes = memo(() => {
   const mirrorMode = useSelector(selectMirrorMode)
   const sync = useSelector(selectSync)
   const virtualKeyboard = useSelector(selectVirtualKeyboard)
+  const overlay = useContext(OverlayContainerContext)
   const dispatch = useDispatch()
 
   const leftPane = R.assoc(
@@ -194,9 +204,14 @@ const Panes = memo(() => {
     <ClickAwayListener onClickAway={handlePaneClickAway}>
       <Box>
         {R.map(
-          ([side, open, pane, openPanesData]) =>
-            R.isNotEmpty(open) ? (
-              <Box key={side} sx={styles.pane}>
+          ([side, open, pane, openPanesData]) => {
+            if (!R.isNotEmpty(open)) return []
+            const isSessionPane = open === paneId.SESSION
+            const paneElement = (
+              <Box
+                key={side}
+                sx={[styles.pane, isSessionPane && styles.overlayPane]}
+              >
                 {renderAppPane({
                   open,
                   openPanesData,
@@ -205,9 +220,17 @@ const Panes = memo(() => {
                   ...getPinObj(side),
                 })}
               </Box>
-            ) : (
-              []
-            ),
+            )
+            // Session pane must stay usable while the Loader overlay is shown
+            return isSessionPane && overlay
+              ? createPortal(
+                  <ModalContainerContext key={side} value={overlay}>
+                    {paneElement}
+                  </ModalContainerContext>,
+                  overlay
+                )
+              : paneElement
+          },
           [
             ['left', leftOpen, leftPane, leftOpenPanesData],
             ['right', rightOpen, rightPane, rightOpenPanesData],

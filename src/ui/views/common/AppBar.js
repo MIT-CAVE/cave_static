@@ -61,6 +61,12 @@ const styles = {
       },
     }),
   },
+  // Keep the session button above the `Loader` backdrop (zIndex 2000) so users
+  // can open the session pane and switch sessions during long-running commands
+  sessionTab: {
+    position: 'relative',
+    zIndex: 2001,
+  },
   tabBtn: {
     alignSelf: 'center',
   },
@@ -136,7 +142,7 @@ const getAppBarItem = ({
   return key === paneId.SESSION || key === paneId.APP_SETTINGS ? (
     <TabWithTooltip
       {...{ label, placement }}
-      sx={styles.tab}
+      sx={[styles.tab, key === paneId.SESSION && styles.sessionTab]}
       key={key}
       value={key}
       disabled={key === paneId.SESSION ? false : loading}
