@@ -10,6 +10,9 @@ export const PANE_WIDTH = 450
 export const LEGEND_WIDE_WIDTH = 700
 export const LEGEND_SLIM_WIDTH = 400
 
+// Documented in cave_utils (`containerStyle` notes in `api_utils/general.py`)
+// and cave_app ("Prop minimum width" in the `layout-design` skill, and the
+// `compactSizing` pane of the `layout_sizing` example)
 export const PROP_MIN_WIDTH = 200
 
 export const MIN_ZOOM = 0
@@ -269,10 +272,10 @@ export const NUMBER_FORMAT_KEY_PATHS = [
   'unit',
   'unitPlacement',
   'fallbackValue',
-  'yAxisPrecision',
-  'yAxisTrailingZeros',
-  'yAxisNotation',
-  'yAxisNotationDisplay',
+  ['yAxis', 'precision'],
+  ['yAxis', 'trailingZeros'],
+  ['yAxis', 'notation'],
+  ['yAxis', 'notationDisplay'],
 ]
 
 // Number format options that can only be set on a prop (not in `settings.defaults`)

@@ -6,6 +6,7 @@ import {
   CardActions,
   CardContent,
   CardHeader,
+  CircularProgress,
   IconButton,
   MenuItem,
   Menu,
@@ -24,7 +25,7 @@ import {
 } from '@mui/x-data-grid'
 import PropTypes from 'prop-types'
 import * as R from 'ramda'
-import { useEffect, useState, Fragment } from 'react'
+import { useEffect, useRef, useState, Fragment } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 
 import BaseModal from './BaseModal'
@@ -567,7 +568,7 @@ const ActionModal = ({ open, label, confirmText, onConfirm, onCancel }) => {
       open={open}
       label={label}
       slotProps={{
-        root: { sx: { zIndex: 2001 } },
+        root: { sx: { zIndex: 2001, pointerEvents: 'auto' } },
         paper: { sx: { zIndex: 2001, height: 'auto', width: '500px' } },
       }}
       onClose={onCancel}
@@ -609,9 +610,23 @@ const SessionPane = ({ width = PANE_WIDTH }) => {
   const sessions = useSelector(selectSessions)
   const sessionsByTeam = useSelector(selectSessionsByTeam)
 
-  // Request session info if we have none
+  const sessionIdCurrent = `${sessions.session_id}` // Intentional conversion to String
+  const teamAllSessions = R.pipe(
+    R.prop('data'),
+    R.values,
+    R.find(R.hasPath(['sessions', sessionIdCurrent])),
+    R.defaultTo({})
+  )(sessions)
+  const hasCurrentSession = !R.isEmpty(teamAllSessions)
+
+  // Request session info if we have none or the current session is missing
+  const lastRequestedSessionRef = useRef(null)
   useEffect(() => {
-    if (R.isEmpty(teams)) {
+    if (
+      (R.isEmpty(teams) || !hasCurrentSession) &&
+      lastRequestedSessionRef.current !== sessionIdCurrent
+    ) {
+      lastRequestedSessionRef.current = sessionIdCurrent
       dispatch(
         sendCommand({
           command: 'session_management',
@@ -621,7 +636,7 @@ const SessionPane = ({ width = PANE_WIDTH }) => {
         })
       )
     }
-  }, [dispatch, teams])
+  }, [dispatch, hasCurrentSession, sessionIdCurrent, teams])
 
   // Select session
   const onClickHandler = (sessionId) => {
@@ -787,14 +802,21 @@ const SessionPane = ({ width = PANE_WIDTH }) => {
     [draggableId.SESSION, sessionDraggable.open]
   )
 
-  const sessionIdCurrent = `${sessions.session_id}` // Intentional conversion to String
-  const teamAllSessions = R.pipe(
-    R.prop('data'),
-    R.values,
-    R.find(R.hasPath(['sessions', sessionIdCurrent])),
-    R.defaultTo({})
-  )(sessions)
-  if (R.isEmpty(teamAllSessions)) return null
+  if (!hasCurrentSession) {
+    return (
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          height: '100%',
+          width: '100%',
+        }}
+      >
+        <CircularProgress />
+      </Box>
+    )
+  }
 
   const { sessions: teamSessions, ...teamCurrent } = teamAllSessions
   const { sessionName, sessionDescription } = teamSessions[sessionIdCurrent]

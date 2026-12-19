@@ -13,7 +13,7 @@ import { memo, useContext, useMemo, useState } from 'react'
 import { MdArrowDropDown } from 'react-icons/md'
 import { TbCsv, TbJson, TbMarkdown } from 'react-icons/tb'
 
-import { NumberFormat } from '../../../../utils'
+import { NumberFormat, isMultiNumberFormat } from '../../../../utils'
 import {
   TABLE_EXPORT_FORMATS,
   downloadTableExport,
@@ -113,7 +113,7 @@ const TableChart = ({ data, labelProps, numberFormat = {} }) => {
     downloadTableExport({ format, columns: labelProps, rows: rawList, title })
 
   const multiNumberFormat = useMemo(
-    () => R.pipe(R.values, R.propOr([], 0), R.is(Object))(numberFormat),
+    () => isMultiNumberFormat(numberFormat),
     [numberFormat]
   )
 

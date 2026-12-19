@@ -1,9 +1,16 @@
 import { Box } from '@mui/material'
 import * as R from 'ramda'
 
-import Prop from './renderProp'
+import Prop, { getContainerFn } from './renderProp'
 
-import { layoutType } from '../../../utils/enums'
+import { layoutType, propContainer } from '../../../utils/enums'
+import {
+  getGridPlacement,
+  getTrackExtent,
+  omitGridPlacement,
+  warnIfPlacementIgnored,
+  warnIfPlacementOverflows,
+} from '../../../utils/gridPlacement'
 import { resolveRichText } from '../../../utils/richText'
 
 import {
@@ -38,36 +45,76 @@ const renderPropItem = ({
   )
 }
 
+const placementKeys = ['column', 'row', 'columnSpan', 'rowSpan']
+
+// Resolves where a layout item sits in its grid. The grid child is the
+// container, or the prop itself when it has none.
+const getItemPlacement = (layoutItem, item = {}) => {
+  // NOTE: `style` is deprecated and will be
+  // removed in v4.0.0 in favor of `containerStyle`
+  const itemContainerStyle = layoutItem.containerStyle ?? layoutItem.style
+  const hasContainer =
+    getContainerFn(
+      layoutItem.container ? { ...item, container: layoutItem.container } : item
+    ) !== propContainer.NONE
+  const placement = getGridPlacement({
+    ...R.pick(placementKeys, layoutItem),
+    ...(hasContainer
+      ? { style: itemContainerStyle, propLevelStyle: item.containerStyle }
+      : { style: layoutItem.propStyle, propLevelStyle: item.propStyle }),
+  })
+  return { hasContainer, itemContainerStyle, placement }
+}
+
+const getLayoutPlacement = (layout, items) =>
+  layout?.type === layoutType.ITEM
+    ? getItemPlacement(layout, items?.[layout.itemId]).placement
+    : layout?.type === layoutType.GRID
+      ? getGridPlacement(R.pick([...placementKeys, 'style'], layout))
+      : {}
+
 const renderItem = ({ layout: layoutItem, items, unusedItems, ...other }) => {
-  const {
-    itemId,
-    column,
-    row,
-    width,
-    height,
-    propStyle,
-    containerStyle,
-    style,
-  } = layoutItem
+  const { itemId, width, height, propStyle, containerStyle } = layoutItem
   if (R.isNil(itemId)) throw Error("Missing 'itemId' property in layout item")
 
   const item = items[itemId]
   const layoutWidth = containerStyle?.width ?? width
   const layoutHeight = containerStyle?.height ?? height
+  const { hasContainer, itemContainerStyle, placement } = getItemPlacement(
+    layoutItem,
+    item
+  )
+  warnIfPlacementIgnored(layoutItem.id ?? itemId, {
+    ...R.pick(['columnSpan', 'rowSpan'], layoutItem),
+    ...(hasContainer
+      ? {
+          style: itemContainerStyle,
+          propLevelStyle: item.containerStyle,
+          // Only the `propStyle` in use: the layout item's replaces the prop's
+          inertStyles:
+            propStyle != null
+              ? { '`propStyle`': propStyle }
+              : { [`the \`propStyle\` of "${itemId}"`]: item.propStyle },
+        }
+      : { style: propStyle, propLevelStyle: item.propStyle }),
+  })
+  // The placement is resolved once and removed from the grid child's styles,
+  // so that their declaration order cannot override it
+  const omitPlacement = (isGridChild) =>
+    isGridChild ? omitGridPlacement : R.identity
   const prop = R.mergeLeft({
     id: itemId,
     key: layoutItem.id,
     layoutStyle: {
-      gridColumnStart: column,
-      gridRowStart: row,
+      ...placement,
       ...(layoutWidth != null && { width: layoutWidth }),
       ...(layoutHeight != null && { height: layoutHeight }),
     },
     // NOTE: `propStyle` will be renamed to `style` in v4.0.0
-    propStyle: propStyle ?? item.propStyle,
-    // NOTE: `style` is deprecated and will be
-    // removed in v4.0.0 in favor of `containerStyle`
-    containerStyle: containerStyle ?? style ?? item.containerStyle,
+    propStyle: omitPlacement(!hasContainer)(propStyle ?? item.propStyle),
+    containerStyle: omitPlacement(hasContainer)(
+      itemContainerStyle ?? item.containerStyle
+    ),
   })(item)
   return {
     unusedItems,
@@ -75,14 +122,22 @@ const renderItem = ({ layout: layoutItem, items, unusedItems, ...other }) => {
   }
 }
 
-const getLayoutItems = ({ data, fillerItems, ...other }) =>
+// Children render in the order of `data`, and the props left out of the layout are
+// passed from one child to the next, so that each grid without `data` takes
+// the ones that the previous grids did not
+const getLayoutItems = ({ data, fillerItems, unusedItems, ...other }) =>
   R.pipe(
     sortedListById,
     R.concat(fillerItems),
-    R.map((layout) => {
-      const { component } = renderLayout({ layout, ...other })
-      return component
-    })
+    R.mapAccum((remainingItems, layout) => {
+      const { unusedItems: nextItems, component } = renderLayout({
+        layout,
+        unusedItems: remainingItems,
+        ...other,
+      })
+      return [nextItems, component]
+    }, unusedItems),
+    R.last
   )(data)
 
 const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
@@ -91,13 +146,15 @@ const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
     numRows = 'auto',
     width = 'auto',
     height = 'auto',
-    column,
-    row,
     data,
     maxWidthBy = 'grid',
     maxHeightBy = 'row',
     style,
   } = layout
+  warnIfPlacementIgnored(layout.id, {
+    ...R.pick(['columnSpan', 'rowSpan'], layout),
+    style,
+  })
   const maxColWidth = R.cond([
     [R.equals('column'), R.always('auto')],
     [R.equals('grid'), R.always('1fr')],
@@ -120,31 +177,64 @@ const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
     ],
   ])(maxHeightBy)
 
-  const numItems = R.pipe(R.defaultTo(unusedItems), R.values, R.length)(data)
+  // A grid without `data` shows the props left out of the layout. With a fixed
+  // size, it takes one per cell and leaves the rest to the next grid without
+  // `data`. Props that no such grid has room for are not shown.
+  const isFixedSize = numRows !== 'auto' && numColumns !== 'auto'
+  const numFillers = R.isNil(data)
+    ? isFixedSize
+      ? R.min(numRows * numColumns, unusedItems.length)
+      : unusedItems.length
+    : 0
 
-  const getMaxDimension = (prop) =>
-    R.pipe(
-      R.values,
-      R.pluck(prop),
-      R.reject(R.isNil),
-      R.ifElse(
-        R.isEmpty,
-        R.always(0), // Flag for when no `column`/`row` spec was found in the layout
-        R.reduce(R.max, 1) // Obtains the max `column`/`row` value in the layout
+  // The tracks each child occupies, from its resolved placement (keys and
+  // escape hatches alike). Filler items take a single cell each.
+  const extents = R.pipe(
+    R.defaultTo({}),
+    R.values,
+    R.map((child) => {
+      const placement = getLayoutPlacement(child, other.items)
+      return {
+        column: getTrackExtent(placement, 'column'),
+        row: getTrackExtent(placement, 'row'),
+      }
+    })
+  )(data)
+  // The last track fixed by any child, or `0` when no child fixes one
+  const getMaxDimension = (axis) =>
+    extents.reduce((max, extent) => Math.max(max, extent[axis].last), 0)
+  // The most tracks an auto-placed child spans
+  const getMinDimension = (axis) =>
+    extents.reduce((min, extent) => Math.max(min, extent[axis].size), 1)
+  const numCells = R.isNil(data)
+    ? numFillers
+    : extents.reduce(
+        (sum, extent) => sum + extent.column.size * extent.row.size,
+        0
       )
-    )(data)
 
-  const [numRowsOptimal, numColumnsOptimal] = getOptimalGridSize(
+  const [numRowsSized, numColumnsSized] = getOptimalGridSize(
     numRows,
     numColumns,
-    numItems,
+    numCells,
     getMaxDimension('row'),
     getMaxDimension('column')
   )
+  // Make room for auto-placed spans along `auto` dimensions
+  const numRowsOptimal =
+    numRows === 'auto'
+      ? Math.max(numRowsSized, getMinDimension('row'))
+      : numRowsSized
+  const numColumnsOptimal =
+    numColumns === 'auto'
+      ? Math.max(numColumnsSized, getMinDimension('column'))
+      : numColumnsSized
 
-  const numFillers = R.isNil(data)
-    ? R.min(numColumnsOptimal * numRowsOptimal, numItems)
-    : 0
+  warnIfPlacementOverflows(layout.id, {
+    tracks: { column: numColumnsOptimal, row: numRowsOptimal },
+    extents,
+  })
+
   const fillerItems = R.pipe(
     R.take(numFillers),
     R.map(R.pipe(R.objOf('itemId'), R.assoc('type', 'item'))),
@@ -167,14 +257,13 @@ const renderGrid = ({ layout, unusedItems, richText, ...other }) => {
           '@media (max-width: 768px)': {
             gridTemplateColumns: `repeat(${numColumnsOptimal},minmax(0, 1fr))`,
           },
-          gridColumnStart: column,
-          gridRowStart: row,
           gridAutoFlow,
           gap: 1.5,
           height,
           width,
           minWidth: 0,
-          ...style,
+          ...omitGridPlacement(style),
+          ...getLayoutPlacement(layout),
         }}
       >
         {getLayoutItems({

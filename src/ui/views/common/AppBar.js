@@ -13,7 +13,7 @@ import { Fragment, memo, useCallback, useRef, useState, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 
 import { sendCommand } from '../../../data/data'
-import { mutateLocal } from '../../../data/local'
+import { deleteLocal, mutateLocal } from '../../../data/local'
 import {
   selectCurrentPage,
   selectOpenModal,
@@ -21,13 +21,14 @@ import {
   selectSessionLoading,
   selectIgnoreLoading,
   selectDataLoading,
+  selectLocalPanes,
+  selectPanes,
   selectPages,
   selectPanesData,
   selectAnyDraggableDocked,
 } from '../../../data/selectors'
 import { APP_BAR_WIDTH } from '../../../utils/constants'
 import { paneId } from '../../../utils/enums'
-import { useMutateState } from '../../../utils/hooks'
 import DockBar from '../../draggables/DockBar'
 
 import { FetchedIcon } from '../../compound'
@@ -82,6 +83,12 @@ const styles = {
         bgcolor: 'transparent',
       },
     }),
+  },
+  // Keep the session button above the `Loader` backdrop (zIndex 2000) so users
+  // can open the session pane and switch sessions during long-running commands
+  sessionTab: {
+    position: 'relative',
+    zIndex: 2001,
   },
   mobileNavSection: {
     alignItems: 'stretch',
@@ -204,6 +211,7 @@ const getAppBarItem = ({
   changePane,
   sync,
   loading,
+  isLoading,
   dispatch,
   onMobileItemSelected,
   mobileExpanded,
@@ -241,7 +249,11 @@ const getAppBarItem = ({
   return key === paneId.SESSION || key === paneId.APP_SETTINGS ? (
     <TabWithTooltip
       {...{ label, placement }}
-      sx={[styles.tab, mobileExpanded && styles.mobileTab]}
+      sx={[
+        styles.tab,
+        key === paneId.SESSION && isLoading && styles.sessionTab,
+        mobileExpanded && styles.mobileTab,
+      ]}
       key={key}
       value={key}
       disabled={key === paneId.SESSION ? false : loading}
@@ -395,6 +407,8 @@ const AppBar = ({
   const sync = useSelector(selectSync)
   const pages = useSelector(selectPages)
   const panesData = useSelector(selectPanesData)
+  const serverPanes = useSelector(selectPanes)
+  const localPanes = useSelector(selectLocalPanes)
   const anyDraggableDocked = useSelector(selectAnyDraggableDocked)
 
   const waitTimeout = useRef(0)
@@ -436,16 +450,69 @@ const AppBar = ({
     [appBar, open]
   )
 
-  const changePane = useMutateState(
-    ({ pane, open, pin, side }) => ({
-      path: ['panes', 'paneState', side],
-      value: {
-        pin, // Preserves state of a pinned pane
-        ...(open === pane ? {} : { open: pane }),
-      },
-      sync: !includesPath(R.values(sync), ['panes', 'paneState', side]),
-    }),
-    [sync]
+  const isLoading = Boolean(dataLoading || sessionLoading || ignoreLoading)
+
+  const changePane = useCallback(
+    ({ pane, open, pin, side: paneSide }) => {
+      const path = ['panes', 'paneState', paneSide]
+      const isSynced = !includesPath(R.values(sync), path)
+      const isClosing = pane == null || open === pane
+      const serverSideOpen = serverPanes?.paneState?.[paneSide]?.open
+      const hasLocalSideState = localPanes?.paneState?.[paneSide] !== undefined
+
+      // Keep the session pane local-only so it works while the session is
+      // locked and never races with synced modal mutations.
+      if (pane === paneId.SESSION && !isClosing) {
+        dispatch(
+          mutateLocal({
+            path,
+            value: { pin, open: paneId.SESSION },
+            sync: false,
+          })
+        )
+        // If another synced pane is open on this side, close it on the server
+        // so closing the session pane later does not uncover it.
+        if (isSynced && !isLoading && R.isNotNil(serverSideOpen)) {
+          dispatch(mutateLocal({ path, value: { pin }, sync: true }))
+        }
+        return
+      }
+
+      if (open === paneId.SESSION) {
+        if (isSynced) {
+          if (isClosing) {
+            if (isLoading && R.isNotNil(serverSideOpen)) {
+              dispatch(mutateLocal({ path, value: {}, sync: false }))
+            } else {
+              dispatch(deleteLocal({ path }))
+              if (R.isNotNil(serverSideOpen)) {
+                dispatch(mutateLocal({ path, value: { pin }, sync: true }))
+              }
+            }
+            return
+          }
+          dispatch(deleteLocal({ path }))
+        } else if (isClosing) {
+          dispatch(mutateLocal({ path, value: { pin }, sync: false }))
+          return
+        }
+      } else if (isSynced && hasLocalSideState) {
+        // Clear any lingering local override before mutating a synced pane
+        dispatch(deleteLocal({ path }))
+      }
+
+      dispatch(
+        mutateLocal({
+          path,
+          value: {
+            pin, // Preserves state of a pinned pane
+            ...(isClosing ? {} : { open: pane }),
+          },
+          sync: isSynced,
+        })
+      )
+    },
+    [dispatch, sync, isLoading, serverPanes, localPanes]
   )
 
   const mapAppBarItems = (items, state = { open, pin, side }) =>
@@ -460,6 +527,7 @@ const AppBar = ({
           changePane: (pane) => changePane({ ...state, pane }),
           sync,
           loading,
+          isLoading,
           dispatch,
           // Use the item name, then the linked pane name, otherwise the item key
           label:

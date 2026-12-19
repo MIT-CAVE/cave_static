@@ -5,7 +5,10 @@ import globalOutputsReducer from './globalOutputsSlice'
 import mapReducer from './mapSlice'
 import settingsReducer, { initialState } from './settingsSlice'
 
+import { paneId } from '../../utils/enums'
 import { sendCommand, mutateData, overwriteData } from '../data'
+
+const BUILTIN_PANES = new Set([paneId.SESSION, paneId.APP_SETTINGS])
 
 const getPath = (obj, path) => {
   if (!obj || !path) return undefined
@@ -96,15 +99,15 @@ const reconcileLocalState = (localState, serverData) => {
     }
   }
 
-  // 3. Reconcile panes
+  // 3. Reconcile panes (exempt built-in client panes like session/settings)
   if (nextState.panes?.paneState && serverData.panes?.data) {
     const validPanes = serverData.panes.data
     const leftOpen = nextState.panes.paneState.left?.open
-    if (leftOpen != null && !validPanes[leftOpen]) {
+    if (leftOpen && !BUILTIN_PANES.has(leftOpen) && !validPanes[leftOpen]) {
       nextState = dissocPath(['panes', 'paneState', 'left', 'open'], nextState)
     }
     const rightOpen = nextState.panes.paneState.right?.open
-    if (rightOpen != null && !validPanes[rightOpen]) {
+    if (rightOpen && !BUILTIN_PANES.has(rightOpen) && !validPanes[rightOpen]) {
       nextState = dissocPath(['panes', 'paneState', 'right', 'open'], nextState)
     }
   }

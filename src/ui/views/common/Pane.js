@@ -87,7 +87,6 @@ const PaneWrapper = ({ open, pane, side, width, variant, ...props }) => {
       richText={resolveRichText(pane?.richText, richTextDefault)}
       iconName={R.propOr('bi/BiError', 'icon', pane)}
       side={side}
-      style={R.equals(variant, paneId.SESSION) ? { zIndex: 2001 } : []}
       rightButton={
         R.equals(variant, paneId.SESSION) ? (
           <RefreshButton />

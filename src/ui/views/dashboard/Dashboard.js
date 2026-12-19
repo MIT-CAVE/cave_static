@@ -17,7 +17,8 @@ import {
   useMemo,
   useState,
 } from 'react'
-import { ReactGridLayout } from 'react-grid-layout/legacy'
+import ReactGridLayout from 'react-grid-layout'
+import { noOverlapCompactor } from 'react-grid-layout/core'
 import { MdAdd } from 'react-icons/md'
 import { useSelector } from 'react-redux'
 import { AutoSizer } from 'react-virtualized-auto-sizer'
@@ -101,11 +102,6 @@ const styles = {
     bottom: '4px',
   },
 }
-
-// TODO: Currently using `react-grid-layout` v2's `/legacy` (v1-compatible) API.
-// Migrate to the full v2 API, or
-// evaluate `gridstack.js` (https://github.com/gridstack/gridstack.js)
-// if it better suits our long-term needs.
 
 const DashboardItem = memo(
   ({
@@ -322,16 +318,6 @@ DashboardItem.propTypes = {
 
 const Dashboard = ({ setIsChartModalOpen }) => {
   const [cursor, setCursor] = useState()
-  // Bumped on every drag/resize move so grid items repaint at the pointer
-  // position. `react-grid-layout` v2 draws the in-flight pixel position from a
-  // ref and its memoized `GridItem` only re-renders when its props change, so
-  // without this the item would only update when a grid cell boundary is crossed.
-  const [interactionTick, setInteractionTick] = useState(0)
-  const handleInteractionMove = useCallback(
-    () => setInteractionTick((tick) => tick + 1),
-    []
-  )
-
   const pageLayout = useSelector(selectPageLayout)
   const charts = useSelector(selectCharts)
   const lockedLayout = useSelector(selectDashboardLockedLayout)
@@ -638,8 +624,7 @@ const Dashboard = ({ setIsChartModalOpen }) => {
   }, [isMobile, pageLayout, translateLayoutToGrid])
 
   // Per-item grid props (position, static, drag/resize flags) are passed through
-  // the `layout` prop rather than `data-grid`: `react-grid-layout/legacy` ignores
-  // `data-grid` once a `layout` prop is given. Each `i` must equal the child key.
+  // the `layout` prop. Each `i` must equal the child key.
   const renderedItems = gridLayout
     .filter(
       (gridItem) => R.isNil(maximizedChart) || gridItem.i === maximizedChart
@@ -667,10 +652,10 @@ const Dashboard = ({ setIsChartModalOpen }) => {
           i: key,
           isDraggable: chartObj != null && editLayoutMode && !isMobile,
           isResizable: chartObj != null && editLayoutMode && !isMobile,
-          resizeHandles: isMobile
-            ? []
-            : findResizeHandles(chartObj, gridItem, index, gridLayout),
         },
+        resizeHandles: isMobile
+          ? []
+          : findResizeHandles(chartObj, gridItem, index, gridLayout),
       }
     })
 
@@ -729,73 +714,78 @@ const Dashboard = ({ setIsChartModalOpen }) => {
                 <ReactGridLayout
                   className="layout"
                   {...{ width }}
-                  margin={R.isNil(maximizedChart) ? [8, 8] : [0, 0]}
-                  cols={gridColumns}
-                  maxRows={
-                    isMobile
-                      ? Math.max(gridLayout.length, lineLength)
-                      : lineLength
-                  }
                   layout={R.pluck('layoutItem', renderedItems)}
-                  rowHeight={
-                    (height -
-                      (R.isNil(maximizedChart) ? 8 * (lineLength + 1) : 0)) /
-                    lineLength
-                  }
-                  allowOverlap
-                  draggableCancel=".MuiSelect-select, .MuiButtonBase-root, div:has(> div.mapboxgl-map)"
+                  // Every side handle is rendered; which ones show is decided per
+                  // item by `data-resize-handles` (see `App.css`)
+                  resizeConfig={{ handles: ['n', 's', 'e', 'w'] }}
+                  gridConfig={{
+                    cols: gridColumns,
+                    maxRows: isMobile
+                      ? Math.max(gridLayout.length, lineLength)
+                      : lineLength,
+                    margin: R.isNil(maximizedChart) ? [8, 8] : [0, 0],
+                    rowHeight:
+                      (height -
+                        (R.isNil(maximizedChart) ? 8 * (lineLength + 1) : 0)) /
+                      lineLength,
+                  }}
+                  // Items never push each other: `handleDragStop` swaps them
+                  compactor={noOverlapCompactor}
+                  dragConfig={{
+                    cancel:
+                      '.MuiSelect-select, .MuiButtonBase-root, div:has(> div.mapboxgl-map)',
+                  }}
                   onDragStart={() => {
                     setCursor('grabbing')
                   }}
                   onDragStop={handleDragStop}
-                  onDrag={handleInteractionMove}
-                  onResize={handleInteractionMove}
                   onResizeStop={handleResizeStop}
                 >
-                  {renderedItems.map(({ index, chartObj, key, layoutItem }) => {
-                    const borderRadius = getCardRadius({
-                      editLayoutMode,
-                      isMaximized: R.propOr(false, 'maximized')(chartObj),
-                      isHighlighted: [
-                        chartToolsIndex,
-                        filterIndex,
-                        colorChangeIndex,
-                      ].includes(index),
-                    })
-                    return (
-                      <Box
-                        key={key}
-                        // The grid's own `layout` prop is the source of truth; this
-                        // prop only gives the element a new identity whenever the
-                        // layout item changes. `GridItem` is `React.memo`'d and its
-                        // comparator ignores `resizeHandles`/`layout`, so a stable
-                        // (React Compiler-cached) child would skip those updates.
-                        data-grid={layoutItem}
-                        data-interaction-tick={interactionTick}
-                        sx={{
-                          display: 'flex',
-                          cursor: `${cursor} !important`,
-                          minHeight: 0,
-                          minWidth: 0,
-                          overflow: 'hidden',
-                          borderRadius,
-                        }}
-                      >
-                        {chartObj != null && (
-                          <DashboardItem
-                            {...{ index }}
-                            filterOpen={filterIndex === index}
-                            colorChangeOpen={colorChangeIndex === index}
-                            chartToolsOpen={chartToolsIndex === index}
-                            onOpenChartTools={handleOpenChartTools}
-                            onOpenColorChange={handleOpenColorChange}
-                            onOpenFilter={handleOpenFilter}
-                            onRemoveChart={handleRemoveChart}
-                          />
-                        )}
-                      </Box>
-                    )
-                  })}
+                  {renderedItems.map(
+                    ({ index, chartObj, key, resizeHandles }) => {
+                      const borderRadius = getCardRadius({
+                        editLayoutMode,
+                        isMaximized: R.propOr(false, 'maximized')(chartObj),
+                        isHighlighted: [
+                          chartToolsIndex,
+                          filterIndex,
+                          colorChangeIndex,
+                        ].includes(index),
+                      })
+                      return (
+                        <Box
+                          key={key}
+                          // Not a per-item `resizeHandles` in the `layout`: the grid
+                          // copies `layout` into its own state a render late, and its
+                          // memoized `GridItem` does not re-render when only the
+                          // handles change, so they would stay stale (e.g. missing in
+                          // Edit Mode, or shown on a maximized chart).
+                          data-resize-handles={resizeHandles.join(' ')}
+                          sx={{
+                            display: 'flex',
+                            cursor: `${cursor} !important`,
+                            minHeight: 0,
+                            minWidth: 0,
+                            overflow: 'hidden',
+                            borderRadius,
+                          }}
+                        >
+                          {chartObj != null && (
+                            <DashboardItem
+                              {...{ index }}
+                              filterOpen={filterIndex === index}
+                              colorChangeOpen={colorChangeIndex === index}
+                              chartToolsOpen={chartToolsIndex === index}
+                              onOpenChartTools={handleOpenChartTools}
+                              onOpenColorChange={handleOpenColorChange}
+                              onOpenFilter={handleOpenFilter}
+                              onRemoveChart={handleRemoveChart}
+                            />
+                          )}
+                        </Box>
+                      )
+                    }
+                  )}
                 </ReactGridLayout>
               )
             }

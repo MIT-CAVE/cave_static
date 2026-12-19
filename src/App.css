@@ -61,6 +61,20 @@ body {
     brightness(750%) contrast(101%);
 }
 
+/* Only the handles that an item lists in `data-resize-handles` are shown
+   (see `Dashboard.js`), and always: `react-grid-layout` hides them until the
+   item is hovered */
+.react-grid-item > .react-resizable-handle {
+  display: none;
+}
+.react-grid-item[data-resize-handles~='n'] > .react-resizable-handle-n,
+.react-grid-item[data-resize-handles~='s'] > .react-resizable-handle-s,
+.react-grid-item[data-resize-handles~='e'] > .react-resizable-handle-e,
+.react-grid-item[data-resize-handles~='w'] > .react-resizable-handle-w {
+  display: block;
+  opacity: 1;
+}
+
 .react-grid-item.react-grid-placeholder {
   background-color: transparent !important;
 }

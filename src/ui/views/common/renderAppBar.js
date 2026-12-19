@@ -6,15 +6,19 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import * as R from 'ramda'
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useContext } from 'react'
+import { createPortal } from 'react-dom'
 import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
 import { useDispatch, useSelector } from 'react-redux'
 
 import AppBar from './AppBar'
+import { ModalContainerContext } from './BaseModal'
 import renderAppPane from './Pane'
 
-import { mutateLocal } from '../../../data/local'
+import { deleteLocal, mutateLocal } from '../../../data/local'
 import {
+  selectDataLoading,
+  selectIgnoreLoading,
   selectLeftAppBarData,
   selectLeftAppBarDisplay,
   selectLeftGroupedAppBar,
@@ -23,17 +27,22 @@ import {
   selectLeftPinPane,
   selectMirrorMode,
   selectOpenModal,
+  selectPanes,
   selectRightAppBarData,
   selectRightAppBarDisplay,
   selectRightGroupedAppBar,
   selectRightOpenPane,
   selectRightOpenPanesData,
   selectRightPinPane,
+  selectSessionLoading,
   selectSync,
   selectVirtualKeyboard,
 } from '../../../data/selectors'
 import { APP_BAR_WIDTH, PANE_WIDTH } from '../../../utils/constants'
+import { paneId } from '../../../utils/enums'
 import { isVirtualKeyboardOpenOnPointerDown } from '../../../utils/hooks'
+
+import { OverlayContainerContext } from '../../draggables'
 
 import { includesPath } from '../../../utils'
 
@@ -47,6 +56,10 @@ const styles = {
     // height, so the pane starts below the dock bar instead of behind it.
     height: '100%',
     top: 0,
+  },
+  // The overlay the session pane is portaled into is pass-through (see `App.js`)
+  overlayPane: {
+    pointerEvents: 'auto',
   },
   paneSlider: {
     position: 'fixed',
@@ -276,8 +289,14 @@ const Panes = memo(({ onBackToAppBar }) => {
   const rightOpenPanesData = useSelector(selectRightOpenPanesData)
   const rightPin = useSelector(selectRightPinPane)
   const mirrorMode = useSelector(selectMirrorMode)
+  const serverPanes = useSelector(selectPanes)
   const sync = useSelector(selectSync)
   const virtualKeyboard = useSelector(selectVirtualKeyboard)
+  const sessionLoading = useSelector(selectSessionLoading)
+  const dataLoading = useSelector(selectDataLoading)
+  const ignoreLoading = useSelector(selectIgnoreLoading)
+  const isLoading = Boolean(dataLoading || sessionLoading || ignoreLoading)
+  const overlay = useContext(OverlayContainerContext)
   const isMobile = useMediaQuery('(max-width: 768px)')
   const dispatch = useDispatch()
 
@@ -305,17 +324,29 @@ const Panes = memo(({ onBackToAppBar }) => {
       R.forEach(
         ([side, open, pin, pageClick]) => {
           if (!pin && R.isNotNil(open) && pageClick) {
-            dispatch(
-              mutateLocal({
-                path: ['panes', 'paneState', side],
-                value: {},
-                sync: !includesPath(R.values(sync), [
-                  'panes',
-                  'paneState',
-                  side,
-                ]),
-              })
-            )
+            const path = ['panes', 'paneState', side]
+            const isSynced = !includesPath(R.values(sync), path)
+            if (open === paneId.SESSION) {
+              const serverSideOpen = serverPanes?.paneState?.[side]?.open
+              if (!isSynced) {
+                dispatch(mutateLocal({ path, value: {}, sync: false }))
+              } else if (isLoading && R.isNotNil(serverSideOpen)) {
+                dispatch(mutateLocal({ path, value: {}, sync: false }))
+              } else {
+                dispatch(deleteLocal({ path }))
+                if (R.isNotNil(serverSideOpen)) {
+                  dispatch(mutateLocal({ path, value: {}, sync: true }))
+                }
+              }
+            } else {
+              dispatch(
+                mutateLocal({
+                  path,
+                  value: {},
+                  sync: isSynced,
+                })
+              )
+            }
           }
         },
         [
@@ -344,23 +375,23 @@ const Panes = memo(({ onBackToAppBar }) => {
       rightOpen,
       rightPin,
       virtualKeyboard.isOpen,
+      isLoading,
+      serverPanes,
     ]
   )
 
   const getPinObj = (side) => {
+    const isSession =
+      (side === 'right' ? rightOpen : leftOpen) === paneId.SESSION
     return {
       pin: side === 'right' ? rightPin : leftPin,
       onPin: () => {
+        const path = ['panes', 'paneState', side, 'pin']
         dispatch(
           mutateLocal({
-            path: ['panes', 'paneState', side, 'pin'],
+            path,
             value: side === 'right' ? !rightPin : !leftPin,
-            sync: !includesPath(R.values(sync), [
-              'panes',
-              'paneState',
-              side,
-              'pin',
-            ]),
+            sync: isSession ? false : !includesPath(R.values(sync), path),
           })
         )
       },
@@ -368,13 +399,22 @@ const Panes = memo(({ onBackToAppBar }) => {
   }
 
   const onBack = (side) => {
-    dispatch(
-      mutateLocal({
-        path: ['panes', 'paneState', side],
-        value: {},
-        sync: !includesPath(R.values(sync), ['panes', 'paneState', side]),
-      })
-    )
+    const path = ['panes', 'paneState', side]
+    const open = side === 'right' ? rightOpen : leftOpen
+    const isSynced = !includesPath(R.values(sync), path)
+    if (open === paneId.SESSION) {
+      const serverSideOpen = serverPanes?.paneState?.[side]?.open
+      if (!isSynced || (isLoading && R.isNotNil(serverSideOpen))) {
+        dispatch(mutateLocal({ path, value: {}, sync: false }))
+      } else {
+        dispatch(deleteLocal({ path }))
+        if (R.isNotNil(serverSideOpen)) {
+          dispatch(mutateLocal({ path, value: {}, sync: true }))
+        }
+      }
+    } else {
+      dispatch(mutateLocal({ path, value: {}, sync: isSynced }))
+    }
     onBackToAppBar?.(side)
   }
 
@@ -382,9 +422,15 @@ const Panes = memo(({ onBackToAppBar }) => {
     <ClickAwayListener onClickAway={handlePaneClickAway}>
       <Box>
         {R.map(
-          ([side, open, pane, openPanesData]) =>
-            R.isNotNil(open) ? (
-              <Box key={side} sx={styles.pane}>
+          ([side, open, pane, openPanesData]) => {
+            if (R.isNil(open)) return []
+            const portalToOverlay =
+              open === paneId.SESSION && isLoading && Boolean(overlay)
+            const paneElement = (
+              <Box
+                key={side}
+                sx={[styles.pane, portalToOverlay && styles.overlayPane]}
+              >
                 {renderAppPane({
                   open,
                   openPanesData,
@@ -394,9 +440,18 @@ const Panes = memo(({ onBackToAppBar }) => {
                   onBack,
                 })}
               </Box>
-            ) : (
-              []
-            ),
+            )
+            // Portal the session pane above the Loader backdrop only while
+            // loading so it stays below modals during normal use.
+            return portalToOverlay
+              ? createPortal(
+                  <ModalContainerContext key={side} value={overlay}>
+                    {paneElement}
+                  </ModalContainerContext>,
+                  overlay
+                )
+              : paneElement
+          },
           [
             ['left', leftOpen, leftPane, leftOpenPanesData],
             ['right', rightOpen, rightPane, rightOpenPanesData],

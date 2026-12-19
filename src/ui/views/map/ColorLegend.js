@@ -15,6 +15,7 @@ import {
 import StopMenu, {
   NEW_STOP_HIGHLIGHT_ANIMATION,
   getNewStopHighlightSx,
+  scrollWithinParent,
 } from './StopMenu'
 
 import {
@@ -135,7 +136,7 @@ const ColorEditSection = ({
     [clearHighlight]
   )
   const scrollIntoViewRef = useCallback((element) => {
-    element?.scrollIntoView?.({ block: 'nearest' })
+    scrollWithinParent(element, 'y', 'nearest')
   }, [])
   const parsedGradient = useSelector((state) =>
     selectParsedGradient(state, 'color', colorByProp, valueRange)
