@@ -25,9 +25,9 @@ describe('localReducer reconcileLocalState', () => {
       })
     )
 
-    const next = localReducer(state, {
-      type: overwriteData.fulfilled.type,
-      payload: {
+    const next = localReducer(
+      state,
+      overwriteData({
         data: {
           panes: {
             data: { customPane: { name: 'Custom' } },
@@ -37,8 +37,8 @@ describe('localReducer reconcileLocalState', () => {
             },
           },
         },
-      },
-    })
+      })
+    )
 
     expect(next.panes.paneState.left.open).toBe(paneId.SESSION)
     expect(next.panes.paneState.right.open).toBe(paneId.APP_SETTINGS)
@@ -54,16 +54,16 @@ describe('localReducer reconcileLocalState', () => {
       })
     )
 
-    const next = localReducer(state, {
-      type: overwriteData.fulfilled.type,
-      payload: {
+    const next = localReducer(
+      state,
+      overwriteData({
         data: {
           panes: {
             data: { customPane: { name: 'Custom' } },
           },
         },
-      },
-    })
+      })
+    )
 
     expect(next.panes.paneState.left).toBeUndefined()
   })
@@ -86,16 +86,16 @@ describe('localReducer reconcileLocalState', () => {
       })
     )
 
-    const next = localReducer(state, {
-      type: overwriteData.fulfilled.type,
-      payload: {
+    const next = localReducer(
+      state,
+      overwriteData({
         data: {
           panes: {
             data: { customPane: { name: 'Custom' } },
           },
         },
-      },
-    })
+      })
+    )
 
     expect(next.panes.paneState.left).toEqual({ pin: true })
   })
@@ -128,20 +128,36 @@ describe('localReducer reconcileLocalState', () => {
       })
     )
 
-    const next = localReducer(state, {
-      type: mutateData.fulfilled.type,
-      payload: {
+    let next = localReducer(
+      state,
+      mutateData({
         data: {
-          panes: {
-            paneState: {
-              left: { open: 'paneB', pin: false },
-              right: {},
-              center: {},
-            },
-          },
+          data_name: 'panes',
+          data_path: ['paneState', 'left'],
+          data_value: { open: 'paneB', pin: false },
         },
-      },
-    })
+      })
+    )
+    next = localReducer(
+      next,
+      mutateData({
+        data: {
+          data_name: 'panes',
+          data_path: ['paneState', 'right'],
+          data_value: {},
+        },
+      })
+    )
+    next = localReducer(
+      next,
+      mutateData({
+        data: {
+          data_name: 'panes',
+          data_path: ['paneState', 'center'],
+          data_value: {},
+        },
+      })
+    )
 
     expect(next.panes.paneState.left).toBeUndefined()
     expect(next.panes.paneState.right).toBeUndefined()
@@ -166,17 +182,17 @@ describe('localReducer reconcileLocalState', () => {
       })
     )
 
-    const next = localReducer(state, {
-      type: overwriteData.fulfilled.type,
-      payload: {
+    const next = localReducer(
+      state,
+      overwriteData({
         data: {
           panes: {
             data: { paneA: { name: 'Pane A' } },
             paneState: { left: {} },
           },
         },
-      },
-    })
+      })
+    )
 
     expect(next.panes.paneState.left).toEqual({ open: 'paneA', pin: false })
   })

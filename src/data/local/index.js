@@ -242,13 +242,41 @@ const localSlice = createSlice({
       }
       return nextState
     })
-    builder.addCase(overwriteData.fulfilled, (state, action) => {
-      if (action.payload?.noOperation) return state
+    builder.addCase(overwriteData, (state, action) => {
       return reconcileLocalState(state, action.payload?.data)
     })
-    builder.addCase(mutateData.fulfilled, (state, action) => {
-      if (action.payload?.noOperation) return state
-      return reconcileLocalState(state, action.payload?.data)
+    builder.addCase(mutateData, (state, action) => {
+      const mutation = action.payload?.data
+      if (!mutation?.data_name) return state
+      const { data_name, data_path = [], data_value } = mutation
+      if (data_name === 'panes' && data_path[0] === 'paneState') {
+        if (!state.panes?.paneState) return state
+        const syncPaths = Object.values(state.settings?.sync ?? {})
+        const sides = data_path.length >= 2 ? [data_path[1]] : PANE_SIDES
+        let nextState = state
+        for (let i = 0; i < sides.length; i++) {
+          const side = sides[i]
+          const localSide = nextState.panes?.paneState?.[side]
+          if (localSide === undefined) continue
+          const isBuiltin = localSide?.open && BUILTIN_PANES.has(localSide.open)
+          const isDesynced = isPathDesynced(syncPaths, [
+            'panes',
+            'paneState',
+            side,
+          ])
+          if (!isDesynced && !isBuiltin) {
+            nextState = dissocPath(['panes', 'paneState', side], nextState)
+          }
+        }
+        return nextState
+      }
+      if (data_path.length === 0) {
+        return reconcileLocalState(state, { [data_name]: data_value })
+      }
+      if (data_path.length === 1 && data_path[0] === 'data') {
+        return reconcileLocalState(state, { [data_name]: { data: data_value } })
+      }
+      return state
     })
   },
 })
