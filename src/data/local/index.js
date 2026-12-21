@@ -9,6 +9,16 @@ import { paneId } from '../../utils/enums'
 import { sendCommand, mutateData, overwriteData } from '../data'
 
 const BUILTIN_PANES = new Set([paneId.SESSION, paneId.APP_SETTINGS])
+const PANE_SIDES = ['left', 'right', 'center']
+
+const isPathDesynced = (syncPaths, path) => {
+  const joined = path.join(',')
+  return syncPaths.some((sub) => {
+    if (!Array.isArray(sub)) return false
+    const prefix = sub.join(',')
+    return joined === prefix || joined.startsWith(`${prefix},`)
+  })
+}
 
 const getPath = (obj, path) => {
   if (!obj || !path) return undefined
@@ -58,12 +68,14 @@ const dissocPath = (path, obj) => {
       copy.splice(head, 1)
       return copy
     }
+    if (!(head in obj)) return obj
     const copy = { ...obj }
     delete copy[head]
     return copy
   }
   if (obj[head] == null || typeof obj[head] !== 'object') return obj
   const child = dissocPath(tail, obj[head])
+  if (child === obj[head]) return obj
   if (Array.isArray(obj)) {
     const copy = [...obj]
     copy[head] = child
@@ -100,15 +112,33 @@ const reconcileLocalState = (localState, serverData) => {
   }
 
   // 3. Reconcile panes (exempt built-in client panes like session/settings)
-  if (nextState.panes?.paneState && serverData.panes?.data) {
+  if (nextState.panes?.paneState && serverData.panes) {
+    const syncPaths = Object.values(nextState.settings?.sync ?? {})
     const validPanes = serverData.panes.data
-    const leftOpen = nextState.panes.paneState.left?.open
-    if (leftOpen && !BUILTIN_PANES.has(leftOpen) && !validPanes[leftOpen]) {
-      nextState = dissocPath(['panes', 'paneState', 'left', 'open'], nextState)
-    }
-    const rightOpen = nextState.panes.paneState.right?.open
-    if (rightOpen && !BUILTIN_PANES.has(rightOpen) && !validPanes[rightOpen]) {
-      nextState = dissocPath(['panes', 'paneState', 'right', 'open'], nextState)
+    const hasServerPaneState = serverData.panes.paneState != null
+    for (let i = 0; i < PANE_SIDES.length; i++) {
+      const side = PANE_SIDES[i]
+      const localSide = nextState.panes.paneState[side]
+      if (localSide === undefined) continue
+      const open = localSide?.open
+      const isBuiltin = open && BUILTIN_PANES.has(open)
+      const isDesynced = isPathDesynced(syncPaths, ['panes', 'paneState', side])
+      if (!isDesynced && !isBuiltin && hasServerPaneState) {
+        // Synced side: drop any lingering local override (e.g. `{}` left after
+        // closing the Session pane while loading, or a stale open pane) so it
+        // cannot shadow server `paneState`.
+        nextState = dissocPath(['panes', 'paneState', side], nextState)
+      } else if (
+        validPanes &&
+        open &&
+        !isBuiltin &&
+        (side !== 'center' || localSide?.type === 'pane') &&
+        !validPanes[open]
+      ) {
+        nextState = isDesynced
+          ? dissocPath(['panes', 'paneState', side, 'open'], nextState)
+          : dissocPath(['panes', 'paneState', side], nextState)
+      }
     }
   }
 
@@ -160,23 +190,36 @@ const localSlice = createSlice({
   extraReducers: (builder) => {
     builder.addCase(overrideSync, (state, action) => {
       let nextState = { ...state, settings: initialState }
-      const { desyncedPaths, dataState } = action.payload || {}
-      if (desyncedPaths) {
-        // first remove all previously synced paths
-        const desyncedGroupKeys = Object.keys(desyncedPaths)
-        for (let i = 0; i < desyncedGroupKeys.length; i++) {
-          const paths = desyncedPaths[desyncedGroupKeys[i]]
+      const { pathsToSync, desyncedPaths, dataState } = action.payload || {}
+      // Remove all previously desynced paths (from both the previous server
+      // sync config and any client-side sync toggles) so re-synced paths do
+      // not keep shadowing server state.
+      if (pathsToSync && typeof pathsToSync === 'object') {
+        const prevGroupKeys = Object.keys(pathsToSync)
+        for (let i = 0; i < prevGroupKeys.length; i++) {
+          const paths = pathsToSync[prevGroupKeys[i]]
           if (paths && typeof paths === 'object') {
             const pathKeys = Object.keys(paths)
             for (let j = 0; j < pathKeys.length; j++) {
               const path = paths[pathKeys[j]]
               if (path) {
-                nextState = assocPath(path, undefined, nextState)
+                nextState = dissocPath(path, nextState)
               }
             }
           }
         }
-        // now sync all new paths
+      }
+      if (state.settings?.sync && typeof state.settings.sync === 'object') {
+        const prevLocalPaths = Object.values(state.settings.sync)
+        for (let i = 0; i < prevLocalPaths.length; i++) {
+          if (prevLocalPaths[i]) {
+            nextState = dissocPath(prevLocalPaths[i], nextState)
+          }
+        }
+      }
+      if (desyncedPaths) {
+        // Now seed all newly desynced paths from server data
+        const desyncedGroupKeys = Object.keys(desyncedPaths)
         for (let i = 0; i < desyncedGroupKeys.length; i++) {
           const key = desyncedGroupKeys[i]
           const paths = desyncedPaths[key]

@@ -6,7 +6,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { renderPropsLayout } from './renderLayout'
 
 import { sendCommand } from '../../../data/data'
-import { mutateLocal } from '../../../data/local'
+import { deleteLocal, mutateLocal } from '../../../data/local'
 import {
   selectModal,
   selectOpenModal,
@@ -98,11 +98,14 @@ const GeneralModal = ({ title, richText, children }) => {
       hadFocusedInputRef.current = false
       return
     }
+    const modalPath = ['panes', 'paneState', 'center']
+    const isModalSynced = !includesPath(R.values(sync), modalPath)
+    if (isModalSynced) dispatch(deleteLocal({ path: modalPath }))
     dispatch(
       mutateLocal({
-        path: ['panes', 'paneState', 'center'],
+        path: modalPath,
         value: {},
-        sync: !includesPath(R.values(sync), ['panes', 'paneState', 'center']),
+        sync: isModalSynced,
       })
     )
   }
