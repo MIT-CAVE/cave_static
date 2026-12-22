@@ -39,6 +39,11 @@ const styles = {
   '.MuiFormControl-root': {
     height: '100%',
   },
+  listbox: {
+    maxHeight: 'min(40vh, calc(100vh - 96px))',
+    overflowY: 'auto',
+    WebkitOverflowScrolling: 'touch',
+  },
 }
 
 const SelectAccordionList = ({
@@ -105,6 +110,7 @@ const SelectAccordionList = ({
               width: '100%',
             },
           },
+          listbox: { sx: styles.listbox },
         }}
         multiple
         fullWidth

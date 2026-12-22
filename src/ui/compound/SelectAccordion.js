@@ -8,7 +8,7 @@ import {
   Typography,
 } from '@mui/material'
 import PropTypes from 'prop-types'
-import { memo, useState } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { MdExpandMore } from 'react-icons/md'
 
 import OverflowText from './OverflowText'
@@ -44,6 +44,11 @@ const styles = {
     width: '100%',
     border: 1,
     borderColor: 'grey.600',
+  },
+  menuPaper: {
+    maxHeight: 'min(40vh, calc(100vh - 96px))',
+    overflowY: 'auto',
+    WebkitOverflowScrolling: 'touch',
   },
 }
 
@@ -81,8 +86,35 @@ const SelectAccordion = ({
   ...props
 } = {}) => {
   const [openState, setOpenState] = useState(false)
+  const [menuMaxHeight, setMenuMaxHeight] = useState(null)
+  const selectRef = useRef(null)
 
   const controlled = open != null
+  const isOpen = controlled ? open : openState
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setMenuMaxHeight(null)
+      return
+    }
+
+    const updateMenuMaxHeight = () => {
+      const trigger = selectRef.current?.querySelector('[role="combobox"]')
+      const anchor = trigger?.parentElement
+      const view = anchor?.ownerDocument.defaultView
+      if (!anchor || !view) return
+
+      const availableHeight = Math.max(
+        0,
+        view.innerHeight - anchor.getBoundingClientRect().bottom - 16
+      )
+      setMenuMaxHeight(Math.min(view.innerHeight * 0.4, availableHeight))
+    }
+
+    updateMenuMaxHeight()
+    window.addEventListener('resize', updateMenuMaxHeight)
+    return () => window.removeEventListener('resize', updateMenuMaxHeight)
+  }, [isOpen])
   const isRich = (item, subItem) =>
     (typeof richText === 'function' ? richText(item, subItem) : richText) ===
     true
@@ -139,97 +171,111 @@ const SelectAccordion = ({
     ))
 
   return (
-    <Select
-      {...{ disabled, ...props }}
-      sx={[styles.select, sx]}
-      name="cave-select-accordion"
-      displayEmpty
-      value={values}
-      open={controlled ? open : openState}
-      onOpen={(event) => {
-        controlled ? onOpen(event) : setOpenState(true)
-      }}
-      onClose={(event) => {
-        if (controlled) {
-          event.stopPropagation()
-          onClose(event)
-        } else {
-          onClickAway(event)
-          setOpenState(false)
-        }
-      }}
-      // Display both item and sub-item values
-      {...(values !== '' && {
-        renderValue: (value) => (
-          <OverflowText
-            text={`${labelText(getLabel(value[0]), isRich(value[0]))} \u279D ${labelText(
-              getSubLabel(value[0], value[1]),
-              isRich(value[0], value[1])
-            )}`}
-          >
-            <RichLabel text={getLabel(value[0])} rich={isRich(value[0])} />
-            {' \u279D '}
-            <RichLabel
-              text={getSubLabel(value[0], value[1])}
-              rich={isRich(value[0], value[1])}
-            />
-          </OverflowText>
-        ),
-      })}
-    >
-      {placeholder && (
-        <MenuItem
-          value=""
-          onClick={(event) => {
+    <Box ref={selectRef} sx={{ width: '100%', minWidth: 0 }}>
+      <Select
+        {...{ disabled, ...props }}
+        sx={[styles.select, sx]}
+        name="cave-select-accordion"
+        displayEmpty
+        value={values}
+        open={isOpen}
+        onOpen={(event) => {
+          controlled ? onOpen(event) : setOpenState(true)
+        }}
+        onClose={(event) => {
+          if (controlled) {
             event.stopPropagation()
-            if (controlled) {
-              onClose(event)
-            } else {
-              onSelect && onSelect(null, null)
-              setOpenState(false)
-            }
-          }}
-        >
-          <OverflowText text={placeholder} />
-        </MenuItem>
-      )}
-      {/* HACK: Drop warning for non-existing value */}
-      {values !== '' && <MenuItem value={values} sx={{ display: 'none' }} />}
-      {/* Render item groups */}
-      {Object.keys(itemGroups).map((grouping, index) =>
-        // Render items per group
-        grouping !== 'null' && grouping !== 'undefined' && grouping != null ? (
-          // `grouping != null` is a sanity check
-          <MenuItem key={index}>
-            <Accordion
-              // defaultExpanded
-              sx={[styles.accordionRoot, styles.accordionGroup]}
-              onChange={(event) => {
-                // Prevents other Select components from capturing
-                // the event when expanding/collapsing the accordion
-                event.stopPropagation()
-              }}
+            onClose(event)
+          } else {
+            onClickAway(event)
+            setOpenState(false)
+          }
+        }}
+        MenuProps={{
+          slotProps: {
+            paper: {
+              sx: [
+                styles.menuPaper,
+                menuMaxHeight != null && { maxHeight: `${menuMaxHeight}px` },
+              ],
+            },
+          },
+        }}
+        // Display both item and sub-item values
+        {...(values !== '' && {
+          renderValue: (value) => (
+            <OverflowText
+              text={`${labelText(getLabel(value[0]), isRich(value[0]))} \u279D ${labelText(
+                getSubLabel(value[0], value[1]),
+                isRich(value[0], value[1])
+              )}`}
             >
-              <AccordionSummary expandIcon={<MdExpandMore />}>
-                <Typography sx={styles.heading}>
-                  {`${grouping} `}
-                  <Box component="span" sx={{ color: 'text.secondary' }}>
-                    ({groupLabel})
-                  </Box>
-                </Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <CategoryItems items={itemGroups[grouping]} />
-              </AccordionDetails>
-            </Accordion>
+              <RichLabel text={getLabel(value[0])} rich={isRich(value[0])} />
+              {' \u279D '}
+              <RichLabel
+                text={getSubLabel(value[0], value[1])}
+                rich={isRich(value[0], value[1])}
+              />
+            </OverflowText>
+          ),
+        })}
+      >
+        {placeholder && (
+          <MenuItem
+            value=""
+            onClick={(event) => {
+              event.stopPropagation()
+              if (controlled) {
+                onClose(event)
+              } else {
+                onSelect && onSelect(null, null)
+                setOpenState(false)
+              }
+            }}
+          >
+            <OverflowText text={placeholder} />
           </MenuItem>
-        ) : (
-          <Box key={index}>
-            <CategoryItems items={itemGroups[grouping]} />
-          </Box>
-        )
-      )}
-    </Select>
+        )}
+        {/* HACK: Drop warning for non-existing value */}
+        {values !== '' && <MenuItem value={values} sx={{ display: 'none' }} />}
+        {/* Render item groups */}
+        {Object.keys(itemGroups).map((grouping, index) =>
+          // Render items per group
+          grouping !== 'null' &&
+          grouping !== 'undefined' &&
+          grouping != null ? (
+            // `grouping != null` is a sanity check
+            <MenuItem key={index}>
+              <Accordion
+                // defaultExpanded
+                sx={[styles.accordionRoot, styles.accordionGroup]}
+                onChange={(event) => {
+                  // Prevents other Select components from capturing
+                  // the event when expanding/collapsing the accordion
+                  event.stopPropagation()
+                }}
+              >
+                <AccordionSummary expandIcon={<MdExpandMore />}>
+                  <Typography sx={styles.heading}>
+                    {`${grouping} `}
+                    <Box component="span" sx={{ color: 'text.secondary' }}>
+                      ({groupLabel})
+                    </Box>
+                  </Typography>
+                </AccordionSummary>
+                <AccordionDetails>
+                  <CategoryItems items={itemGroups[grouping]} />
+                </AccordionDetails>
+              </Accordion>
+            </MenuItem>
+          ) : (
+            <Box key={index}>
+              <CategoryItems items={itemGroups[grouping]} />
+            </Box>
+          )
+        )}
+      </Select>
+    </Box>
   )
 }
 SelectAccordion.propTypes = {
