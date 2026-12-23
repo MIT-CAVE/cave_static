@@ -162,7 +162,6 @@ const Panes = memo(() => {
                 }
               }
             } else {
-              if (isSynced) dispatch(deleteLocal({ path }))
               dispatch(
                 mutateLocal({
                   path,
@@ -212,9 +211,6 @@ const Panes = memo(() => {
       onPin: () => {
         const path = ['panes', 'paneState', side, 'pin']
         const isSynced = isSession ? false : !includesPath(R.values(sync), path)
-        if (isSynced) {
-          dispatch(deleteLocal({ path: ['panes', 'paneState', side] }))
-        }
         dispatch(
           mutateLocal({
             path,

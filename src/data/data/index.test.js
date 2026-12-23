@@ -231,4 +231,43 @@ describe('dataReducer synchronous mutations', () => {
     // The rest of the desynced side is still seeded from the server
     expect(left?.pin).toBe(true)
   })
+
+  it('prunes local pane state when a deep mutation removes a pane', () => {
+    const store = createTestStore()
+    dispatchWithAsync(
+      store,
+      overwriteData({
+        data: {
+          settings: {
+            sync: {
+              panes: {
+                value: false,
+                data: { left: ['panes', 'paneState', 'left'] },
+              },
+            },
+          },
+          panes: {
+            data: { myPane: { name: 'My Pane' } },
+            paneState: { left: { open: 'myPane', pin: true } },
+          },
+        },
+        versions: { settings: 1, panes: 1 },
+      })
+    )
+    expect(store.getState().local.panes.paneState.left.open).toBe('myPane')
+
+    store.dispatch(
+      mutateData({
+        data: {
+          data_name: 'panes',
+          data_path: ['data', 'myPane'],
+          data_value: undefined,
+        },
+        versions: { settings: 1, panes: 2 },
+      })
+    )
+    const left = store.getState().local.panes.paneState.left
+    expect(left.open).toBeUndefined()
+    expect(left.pin).toBe(true)
+  })
 })

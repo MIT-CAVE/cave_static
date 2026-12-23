@@ -1,4 +1,9 @@
-import { createAsyncThunk, createSlice, current } from '@reduxjs/toolkit'
+import {
+  createAsyncThunk,
+  createSlice,
+  isDraft,
+  original,
+} from '@reduxjs/toolkit'
 
 import websocket from '../../utils/websockets'
 import { overrideSync } from '../local/actions'
@@ -74,6 +79,10 @@ export const isNoOpVersionedUpdate = (dataState, action) => {
   return areVersionsEqual(versions, dataState?.versions)
 }
 
+// Plain (non-proxy) view of the pre-update state. Avoids Immer proxy overhead
+// for large slices and keeps values safe to pass to deferred actions.
+const baseOf = (state) => (isDraft(state) ? original(state) : state)
+
 const extractDesynced = (syncObj) => {
   const desynced = {}
   if (!syncObj || typeof syncObj !== 'object') return desynced
@@ -105,10 +114,11 @@ const applyVersionedUpdate = (
   // Apply any mutation/overwrite if the resulting output is not a noop
   if (!noOperation) {
     const versionKeys = Object.keys(versions)
+    const base = baseOf(state)
     const nextState = {}
     for (let i = 0; i < versionKeys.length; i++) {
       const k = versionKeys[i]
-      nextState[k] = payloadData[k] !== undefined ? payloadData[k] : state[k]
+      nextState[k] = payloadData[k] !== undefined ? payloadData[k] : base[k]
     }
     nextState.versions = newLocalVersions
     return nextState
@@ -172,7 +182,7 @@ export const dataSlice = createSlice({
       const mutatedSlice = assocPath(
         mutation.data_path,
         mutation.data_value,
-        state[data_name]
+        baseOf(state)[data_name]
       )
       const newLocalVersions = {}
       const vKeys = Object.keys(versions)
@@ -212,9 +222,9 @@ export const dataSlice = createSlice({
       const data = arg.data || {}
 
       if ('settings' in data) {
-        // Snapshot the draft: `overrideSync` is dispatched after this reducer
+        // Plain snapshot: `overrideSync` is dispatched after this reducer
         // returns, when any draft proxies would already be revoked.
-        const snapshot = current(state)
+        const snapshot = baseOf(state)
         const desyncedPaths = extractDesynced(data.settings?.sync)
         const pathsToSync = extractDesynced(snapshot.settings?.sync)
 

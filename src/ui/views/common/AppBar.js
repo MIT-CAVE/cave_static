@@ -173,7 +173,6 @@ const getAppBarItem = ({
         onClick={() => {
           const modalPath = ['panes', 'paneState', 'center']
           const isModalSynced = !includesPath(R.values(sync), modalPath)
-          if (isModalSynced) dispatch(deleteLocal({ path: modalPath }))
           dispatch(
             mutateLocal({
               path: modalPath,
