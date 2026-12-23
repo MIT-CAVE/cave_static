@@ -43,6 +43,8 @@ class socket {
           pendingMessage = pendingMessage
             .then(() => e.data.arrayBuffer())
             .then((buffer) => onMessage(this.decoder(buffer)))
+            // A failed frame must not poison the chain for later frames
+            .catch((err) => console.error('Failed to process message', err))
           return pendingMessage
         }
         // Decode and forward the data synchronously to preserve frame order

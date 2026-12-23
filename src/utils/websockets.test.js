@@ -235,4 +235,28 @@ describe('socket class lifecycle and parent notification', () => {
     await Promise.all([p1, p2])
     expect(received).toEqual(['first', 'second'])
   })
+
+  it('keeps delivering Blob frames after one frame fails', async () => {
+    const testSocket = new socket()
+    const received = []
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    testSocket.connect('token123', (msg) => {
+      if (msg === 'bad') throw new Error('boom')
+      received.push(msg)
+    })
+    testSocket.decoder = (buf) => new TextDecoder().decode(buf)
+
+    const mk = (text) => {
+      const b = new Blob([text])
+      b.arrayBuffer = () =>
+        Promise.resolve(new TextEncoder().encode(text).buffer)
+      return b
+    }
+    await Promise.all([
+      mockWsInstance.onmessage({ data: mk('bad') }),
+      mockWsInstance.onmessage({ data: mk('good') }),
+    ])
+    expect(received).toEqual(['good'])
+    errSpy.mockRestore()
+  })
 })

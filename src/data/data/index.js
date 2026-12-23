@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import { createAsyncThunk, createSlice, current } from '@reduxjs/toolkit'
 
 import websocket from '../../utils/websockets'
 import { overrideSync } from '../local/actions'
@@ -59,6 +59,19 @@ const deepMerge = (target, source) => {
     }
   }
   return result
+}
+
+// True when a mutateData/overwriteData action would be ignored by the data
+// reducer (versions already match). Other slices use this to skip reconciling.
+export const isNoOpVersionedUpdate = (dataState, action) => {
+  const isMutate = action.type === mutateData.type
+  const isOverwrite = action.type === overwriteData.type
+  if (!isMutate && !isOverwrite) return false
+  const arg = action.payload || {}
+  const versions = arg.versions || {}
+  if (isMutate && arg.data?.data_name == null) return true
+  if (isOverwrite && Boolean(arg.forceOverwrite)) return false
+  return areVersionsEqual(versions, dataState?.versions)
 }
 
 const extractDesynced = (syncObj) => {
@@ -199,16 +212,19 @@ export const dataSlice = createSlice({
       const data = arg.data || {}
 
       if ('settings' in data) {
+        // Snapshot the draft: `overrideSync` is dispatched after this reducer
+        // returns, when any draft proxies would already be revoked.
+        const snapshot = current(state)
         const desyncedPaths = extractDesynced(data.settings?.sync)
-        const pathsToSync = extractDesynced(state.settings?.sync)
+        const pathsToSync = extractDesynced(snapshot.settings?.sync)
 
-        const dataState = { ...state }
+        const dataState = { ...snapshot }
         for (const k of Object.keys(data)) {
           dataState[k] =
             typeof data[k] === 'object' &&
             data[k] !== null &&
             !Array.isArray(data[k])
-              ? deepMerge(state[k] || {}, data[k])
+              ? deepMerge(snapshot[k] || {}, data[k])
               : data[k]
         }
 
