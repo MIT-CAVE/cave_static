@@ -1,4 +1,9 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import {
+  createAsyncThunk,
+  createSlice,
+  isDraft,
+  original,
+} from '@reduxjs/toolkit'
 
 import websocket from '../../utils/websockets'
 import { overrideSync } from '../local/actions'
@@ -61,133 +66,65 @@ const deepMerge = (target, source) => {
   return result
 }
 
-export const mutateData = createAsyncThunk(
-  'data/mutateData',
-  async (arg, { getState }) => {
-    const state = getState()
-    const localVersions = state?.data?.versions
-    const versions = arg?.versions
-    // Get the mutated data name
-    const data_name = arg?.data?.data_name
-    // Check for Matching Versions or Button Response (Noop)
-    if (areVersionsEqual(versions, localVersions) || data_name == null) {
-      return {
-        noOperation: true,
-        data: {},
-        versions: versions,
-        newLocalVersions: localVersions,
-      }
+// True when a mutateData/overwriteData action would be ignored by the data
+// reducer (versions already match). Other slices use this to skip reconciling.
+export const isNoOpVersionedUpdate = (dataState, action) => {
+  const isMutate = action.type === mutateData.type
+  const isOverwrite = action.type === overwriteData.type
+  if (!isMutate && !isOverwrite) return false
+  const arg = action.payload || {}
+  const versions = arg.versions || {}
+  if (isMutate && arg.data?.data_name == null) return true
+  if (isOverwrite && Boolean(arg.forceOverwrite)) return false
+  return areVersionsEqual(versions, dataState?.versions)
+}
+
+// Plain (non-proxy) view of the pre-update state. Avoids Immer proxy overhead
+// for large slices and keeps values safe to pass to deferred actions.
+const baseOf = (state) => (isDraft(state) ? original(state) : state)
+
+const extractDesynced = (syncObj) => {
+  const desynced = {}
+  if (!syncObj || typeof syncObj !== 'object') return desynced
+  for (const [k, v] of Object.entries(syncObj)) {
+    if (v && !v.value && v.data) {
+      desynced[k] = v.data
     }
-    const mutation = arg?.data || {}
-    const currentDataSlice = state?.data?.[data_name]
-    const mutatedSlice = assocPath(
-      mutation.data_path,
-      mutation.data_value,
-      currentDataSlice
+  }
+  return desynced
+}
+
+const applyVersionedUpdate = (
+  state,
+  action,
+  payloadData,
+  versions,
+  newLocalVersions,
+  noOperation
+) => {
+  // Check if the new localVersions match the passed versions and fix errors by syncing with the server.
+  if (!areVersionsEqual(versions, newLocalVersions)) {
+    action.asyncDispatch?.(
+      sendCommand({
+        command: 'get_session_data',
+        data: { data_versions: newLocalVersions },
+      })
     )
-
-    const newLocalVersions = {}
-    if (versions) {
-      const vKeys = Object.keys(versions)
-      for (let i = 0; i < vKeys.length; i++) {
-        const k = vKeys[i]
-        if (localVersions && k in localVersions) {
-          newLocalVersions[k] = localVersions[k]
-        }
-      }
-      if (data_name in versions) {
-        newLocalVersions[data_name] = versions[data_name]
-      }
-    }
-
-    return {
-      data: { [data_name]: mutatedSlice },
-      newLocalVersions,
-      versions: versions,
-    }
   }
-)
-
-export const overwriteData = createAsyncThunk(
-  'data/overwriteData',
-  async (arg, { dispatch, getState }) => {
-    const state = getState()
-    const localVersions = state?.data?.versions
-    const versions = arg?.versions
-    const forceOverwrite = Boolean(arg?.forceOverwrite)
-    // Check for Matching Versions or Button Response (Noop)
-
-    if (areVersionsEqual(versions, localVersions) && !forceOverwrite) {
-      return {
-        noOperation: true,
-        data: {},
-        versions: versions,
-        newLocalVersions: localVersions,
-      }
+  // Apply any mutation/overwrite if the resulting output is not a noop
+  if (!noOperation) {
+    const versionKeys = Object.keys(versions)
+    const base = baseOf(state)
+    const nextState = {}
+    for (let i = 0; i < versionKeys.length; i++) {
+      const k = versionKeys[i]
+      nextState[k] = payloadData[k] !== undefined ? payloadData[k] : base[k]
     }
-    // Overwrite
-    const data = arg?.data || {}
-
-    if ('settings' in data) {
-      const extractDesynced = (syncObj) => {
-        const desynced = {}
-        if (!syncObj || typeof syncObj !== 'object') return desynced
-        for (const [k, v] of Object.entries(syncObj)) {
-          if (v && !v.value && v.data) {
-            desynced[k] = v.data
-          }
-        }
-        return desynced
-      }
-
-      const desyncedPaths = extractDesynced(data.settings?.sync)
-      const pathsToSync = extractDesynced(state?.data?.settings?.sync)
-
-      const currentState = state?.data || {}
-      const dataState = { ...currentState }
-      for (const k of Object.keys(data)) {
-        dataState[k] =
-          typeof data[k] === 'object' &&
-          data[k] !== null &&
-          !Array.isArray(data[k])
-            ? deepMerge(currentState[k] || {}, data[k])
-            : data[k]
-      }
-
-      dispatch(
-        overrideSync({
-          pathsToSync,
-          desyncedPaths,
-          dataState,
-        })
-      )
-    }
-
-    const newLocalVersions = {}
-    if (versions) {
-      const vKeys = Object.keys(versions)
-      for (let i = 0; i < vKeys.length; i++) {
-        const k = vKeys[i]
-        if (localVersions && k in localVersions) {
-          newLocalVersions[k] = localVersions[k]
-        }
-      }
-      const dataKeys = Object.keys(data)
-      for (let i = 0; i < dataKeys.length; i++) {
-        const k = dataKeys[i]
-        if (k in versions) {
-          newLocalVersions[k] = versions[k]
-        }
-      }
-    }
-
-    return {
-      data: data,
-      newLocalVersions,
-      versions: versions,
-    }
+    nextState.versions = newLocalVersions
+    return nextState
   }
-)
+  return state
+}
 
 export const sendCommand = createAsyncThunk(
   'data/sendCommand',
@@ -197,37 +134,6 @@ export const sendCommand = createAsyncThunk(
     websocket.send(fullArg)
   }
 )
-
-const updateData = (action) => {
-  const payload = action.payload || {}
-  const versions = payload.versions || {}
-  const newLocalVersions = payload.newLocalVersions || {}
-  const noOperation = payload.noOperation || false
-  // Check if the new localVersions match the passed versions and fix errors by syncing with the server.
-  if (!areVersionsEqual(versions, newLocalVersions)) {
-    action.asyncDispatch(
-      sendCommand({
-        command: 'get_session_data',
-        data: { data_versions: newLocalVersions },
-      })
-    )
-  }
-  // Apply any mutation/overwrite if the resulting output is not a noop
-  if (!noOperation) {
-    const payloadData = payload.data || {}
-    const versionKeys = Object.keys(versions)
-    return (state) => {
-      const nextState = {}
-      for (let i = 0; i < versionKeys.length; i++) {
-        const k = versionKeys[i]
-        nextState[k] = payloadData[k] !== undefined ? payloadData[k] : state[k]
-      }
-      nextState.versions = newLocalVersions
-      return nextState
-    }
-  }
-  return (state) => state
-}
 
 const toggleLoadingFx = (action, value) => {
   const url = action.meta?.arg?.url || ''
@@ -255,22 +161,119 @@ export const dataSlice = createSlice({
     clearVersions: (state) => {
       state.versions = {}
     },
+    // Synchronous reducers so back-to-back WebSocket mutations/overwrites always
+    // apply against the latest committed state instead of a stale async snapshot.
+    mutateData: (state, action) => {
+      const arg = action.payload || {}
+      const localVersions = state.versions
+      const versions = arg.versions || {}
+      const data_name = arg.data?.data_name
+      if (areVersionsEqual(versions, localVersions) || data_name == null) {
+        return applyVersionedUpdate(
+          state,
+          action,
+          {},
+          versions,
+          localVersions,
+          true
+        )
+      }
+      const mutation = arg.data || {}
+      const mutatedSlice = assocPath(
+        mutation.data_path,
+        mutation.data_value,
+        baseOf(state)[data_name]
+      )
+      const newLocalVersions = {}
+      const vKeys = Object.keys(versions)
+      for (let i = 0; i < vKeys.length; i++) {
+        const k = vKeys[i]
+        if (localVersions && k in localVersions) {
+          newLocalVersions[k] = localVersions[k]
+        }
+      }
+      if (data_name in versions) {
+        newLocalVersions[data_name] = versions[data_name]
+      }
+      return applyVersionedUpdate(
+        state,
+        action,
+        { [data_name]: mutatedSlice },
+        versions,
+        newLocalVersions,
+        false
+      )
+    },
+    overwriteData: (state, action) => {
+      const arg = action.payload || {}
+      const localVersions = state.versions
+      const versions = arg.versions || {}
+      const forceOverwrite = Boolean(arg.forceOverwrite)
+      if (areVersionsEqual(versions, localVersions) && !forceOverwrite) {
+        return applyVersionedUpdate(
+          state,
+          action,
+          {},
+          versions,
+          localVersions,
+          true
+        )
+      }
+      const data = arg.data || {}
+
+      if ('settings' in data) {
+        // Plain snapshot: `overrideSync` is dispatched after this reducer
+        // returns, when any draft proxies would already be revoked.
+        const snapshot = baseOf(state)
+        const desyncedPaths = extractDesynced(data.settings?.sync)
+        const pathsToSync = extractDesynced(snapshot.settings?.sync)
+
+        const dataState = { ...snapshot }
+        for (const k of Object.keys(data)) {
+          dataState[k] =
+            typeof data[k] === 'object' &&
+            data[k] !== null &&
+            !Array.isArray(data[k])
+              ? deepMerge(snapshot[k] || {}, data[k])
+              : data[k]
+        }
+
+        action.asyncDispatch?.(
+          overrideSync({
+            pathsToSync,
+            desyncedPaths,
+            dataState,
+          })
+        )
+      }
+
+      const newLocalVersions = {}
+      const vKeys = Object.keys(versions)
+      for (let i = 0; i < vKeys.length; i++) {
+        const k = vKeys[i]
+        if (localVersions && k in localVersions) {
+          newLocalVersions[k] = localVersions[k]
+        }
+      }
+      const dataKeys = Object.keys(data)
+      for (let i = 0; i < dataKeys.length; i++) {
+        const k = dataKeys[i]
+        if (k in versions) {
+          newLocalVersions[k] = versions[k]
+        }
+      }
+
+      return applyVersionedUpdate(
+        state,
+        action,
+        data,
+        versions,
+        newLocalVersions,
+        false
+      )
+    },
   },
   extraReducers: (builder) => {
-    // Data mutation
-    builder.addCase(mutateData.fulfilled, (state, action) => {
-      return updateData(action)(state)
-    })
-    builder.addCase(mutateData.rejected, () => {
-      console.error('Unable to mutate session data')
-    })
-    // Data overwrite
-    builder.addCase(overwriteData.fulfilled, (state, action) => {
-      return updateData(action)(state)
-    })
-    builder.addCase(overwriteData.rejected, () => {
-      console.error('Unable to overwrite session data')
-    })
     // Data fetching
     builder.addCase(sendCommand.pending, (state, action) => {
       return toggleLoadingFx(action, true)(state)
@@ -285,6 +288,6 @@ export const dataSlice = createSlice({
   },
 })
 
-export const { dataMutate, clearVersions } = dataSlice.actions
+export const { clearVersions, mutateData, overwriteData } = dataSlice.actions
 
 export default dataSlice.reducer

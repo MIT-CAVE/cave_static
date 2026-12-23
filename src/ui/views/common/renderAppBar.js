@@ -210,11 +210,12 @@ const Panes = memo(() => {
       pin: side === 'right' ? rightPin : leftPin,
       onPin: () => {
         const path = ['panes', 'paneState', side, 'pin']
+        const isSynced = isSession ? false : !includesPath(R.values(sync), path)
         dispatch(
           mutateLocal({
             path,
             value: side === 'right' ? !rightPin : !leftPin,
-            sync: isSession ? false : !includesPath(R.values(sync), path),
+            sync: isSynced,
           })
         )
       },

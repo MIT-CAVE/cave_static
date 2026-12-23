@@ -195,6 +195,8 @@ describe('socket class lifecycle and parent notification', () => {
     const onMessageMock = vi.fn()
     testSocket.connect('token123', onMessageMock)
 
+    expect(mockWsInstance.binaryType).toBe('arraybuffer')
+
     const payload = {
       event: 'mutation',
       data: { foo: 'bar' },
@@ -204,5 +206,57 @@ describe('socket class lifecycle and parent notification', () => {
     })
 
     expect(onMessageMock).toHaveBeenCalledWith(payload)
+  })
+
+  it('delivers Blob frames in strict FIFO order even when arrayBuffer resolves out of order', async () => {
+    const testSocket = new socket()
+    const received = []
+    testSocket.connect('token123', (msg) => received.push(msg))
+    testSocket.decoder = (buf) => new TextDecoder().decode(buf)
+
+    let resolveFirst
+    const slowBlob = new Blob(['first'])
+    slowBlob.arrayBuffer = () =>
+      new Promise((resolve) => {
+        resolveFirst = () => resolve(new TextEncoder().encode('first').buffer)
+      })
+    const fastBlob = new Blob(['second'])
+    fastBlob.arrayBuffer = () =>
+      Promise.resolve(new TextEncoder().encode('second').buffer)
+
+    const p1 = mockWsInstance.onmessage({ data: slowBlob })
+    const p2 = mockWsInstance.onmessage({ data: fastBlob })
+
+    // Even before the first blob resolves, the second must not overtake it
+    await Promise.resolve()
+    expect(received).toEqual([])
+
+    resolveFirst()
+    await Promise.all([p1, p2])
+    expect(received).toEqual(['first', 'second'])
+  })
+
+  it('keeps delivering Blob frames after one frame fails', async () => {
+    const testSocket = new socket()
+    const received = []
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    testSocket.connect('token123', (msg) => {
+      if (msg === 'bad') throw new Error('boom')
+      received.push(msg)
+    })
+    testSocket.decoder = (buf) => new TextDecoder().decode(buf)
+
+    const mk = (text) => {
+      const b = new Blob([text])
+      b.arrayBuffer = () =>
+        Promise.resolve(new TextEncoder().encode(text).buffer)
+      return b
+    }
+    await Promise.all([
+      mockWsInstance.onmessage({ data: mk('bad') }),
+      mockWsInstance.onmessage({ data: mk('good') }),
+    ])
+    expect(received).toEqual(['good'])
+    errSpy.mockRestore()
   })
 })

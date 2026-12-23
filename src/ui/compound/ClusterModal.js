@@ -60,11 +60,13 @@ const ClusterModal = ({ title, cluster_id, mapId, ...props }) => {
   const modalRef = useRef(null)
 
   const handleClose = useCallback(() => {
+    const modalPath = ['panes', 'paneState', 'center']
+    const isSynced = !includesPath(R.values(sync), modalPath)
     dispatch(
       mutateLocal({
-        path: ['panes', 'paneState', 'center'],
+        path: modalPath,
         value: {},
-        sync: !includesPath(R.values(sync), ['panes', 'paneState', 'center']),
+        sync: isSynced,
       })
     )
   }, [dispatch, sync])

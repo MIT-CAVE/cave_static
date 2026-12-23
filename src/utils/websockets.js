@@ -25,6 +25,7 @@ class socket {
         console.error('Invalid encoding provided')
       }
       this.ws = new WebSocket(`${connectUrl}${wsPath}`, [`Token.${token}`])
+      this.ws.binaryType = 'arraybuffer'
 
       this.ws.onopen = () => {
         console.log('App Socket Connection Established!')
@@ -32,19 +33,22 @@ class socket {
         resolve('Connection established')
       }
 
-      this.ws.onmessage = async (e) => {
-        // Listner to take in messages from the websocket consumer
+      let pendingMessage = Promise.resolve()
+      this.ws.onmessage = (e) => {
+        // Listener to take in messages from the websocket consumer
         // parse the sent message and forward it to the onMessage callback
-
-        var data
-        // If e.data is a blob, wait for it to be read as an array buffer
         if (e.data instanceof Blob) {
-          data = await e.data.arrayBuffer()
-        } else {
-          data = e.data
+          // Fallback if a Blob is delivered: serialize decoding so frames
+          // cannot overtake each other and arrive out of order.
+          pendingMessage = pendingMessage
+            .then(() => e.data.arrayBuffer())
+            .then((buffer) => onMessage(this.decoder(buffer)))
+            // A failed frame must not poison the chain for later frames
+            .catch((err) => console.error('Failed to process message', err))
+          return pendingMessage
         }
-        // Decode and forward the data to the onMessage callback
-        onMessage(this.decoder(data))
+        // Decode and forward the data synchronously to preserve frame order
+        onMessage(this.decoder(e.data))
       }
 
       this.ws.onclose = (e) => {

@@ -171,15 +171,13 @@ const getAppBarItem = ({
         data-modal-toggle="true"
         disabled={loading}
         onClick={() => {
+          const modalPath = ['panes', 'paneState', 'center']
+          const isModalSynced = !includesPath(R.values(sync), modalPath)
           dispatch(
             mutateLocal({
-              path: ['panes', 'paneState', 'center'],
+              path: modalPath,
               value: openModal === key ? {} : { open: key, type: 'pane' },
-              sync: !includesPath(R.values(sync), [
-                'panes',
-                'paneState',
-                'center',
-              ]),
+              sync: isModalSynced,
             })
           )
         }}

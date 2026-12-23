@@ -98,11 +98,13 @@ const GeneralModal = ({ title, richText, children }) => {
       hadFocusedInputRef.current = false
       return
     }
+    const modalPath = ['panes', 'paneState', 'center']
+    const isModalSynced = !includesPath(R.values(sync), modalPath)
     dispatch(
       mutateLocal({
-        path: ['panes', 'paneState', 'center'],
+        path: modalPath,
         value: {},
-        sync: !includesPath(R.values(sync), ['panes', 'paneState', 'center']),
+        sync: isModalSynced,
       })
     )
   }
