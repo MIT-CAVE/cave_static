@@ -186,4 +186,49 @@ describe('dataReducer synchronous mutations', () => {
     })
     expect(store.getState().data.panes.paneState.left).toEqual({ open: 'x' })
   })
+
+  it('prunes an invalid open pane on a side that the same payload newly desyncs', () => {
+    const store = createTestStore()
+    // Start with `left` synced (no desynced paths) and one valid pane
+    dispatchWithAsync(
+      store,
+      overwriteData({
+        data: {
+          settings: { sync: {} },
+          panes: {
+            data: { validPane: { name: 'Valid' } },
+            paneState: { left: { open: 'validPane' } },
+          },
+        },
+        versions: { settings: 1, panes: 1 },
+      })
+    )
+    // One payload both desyncs `left` and points it at a pane that no longer
+    // exists. Reconcile must use the NEW sync config, so it only drops `open`
+    // rather than seeding the stale pane into the local override.
+    dispatchWithAsync(
+      store,
+      overwriteData({
+        data: {
+          settings: {
+            sync: {
+              panes: {
+                value: false,
+                data: { left: ['panes', 'paneState', 'left'] },
+              },
+            },
+          },
+          panes: {
+            data: { validPane: { name: 'Valid' } },
+            paneState: { left: { open: 'removedPane', pin: true } },
+          },
+        },
+        versions: { settings: 2, panes: 2 },
+      })
+    )
+    const left = store.getState().local.panes?.paneState?.left
+    expect(left?.open).toBeUndefined()
+    // The rest of the desynced side is still seeded from the server
+    expect(left?.pin).toBe(true)
+  })
 })

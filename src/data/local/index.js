@@ -240,7 +240,10 @@ const localSlice = createSlice({
           }
         }
       }
-      return nextState
+      // Seeded desynced paths come straight from server data, so prune them
+      // against the same data using the NEW sync config (the reconcile that
+      // ran for this payload only saw the previous one).
+      return reconcileLocalState(nextState, dataState)
     })
     builder.addCase(overwriteData, (state, action) => {
       return reconcileLocalState(state, action.payload?.data)
