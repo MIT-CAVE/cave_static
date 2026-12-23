@@ -1,8 +1,6 @@
-import { combineReducers, configureStore } from '@reduxjs/toolkit'
+import { configureStore } from '@reduxjs/toolkit'
 
-import dataReducer from '../data/data'
-import localReducer from '../data/local'
-import utilitiesReducer from '../data/utilities'
+import rootReducer from '../data/rootReducer'
 import messageExpiryMiddleware from '../data/utilities/messageExpiryMiddleware'
 
 const getInitialState = (reducer) => reducer(undefined, { type: '@@INIT' })
@@ -37,11 +35,7 @@ const asyncDispatchMiddleware = (store) => (next) => (action) => {
   return res
 }
 
-const reducer = combineReducers({
-  data: dataReducer,
-  local: localReducer,
-  utilities: utilitiesReducer,
-})
+const reducer = rootReducer
 
 const preloadedState = getInitialState(reducer)
 

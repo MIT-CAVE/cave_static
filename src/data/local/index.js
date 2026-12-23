@@ -12,12 +12,12 @@ const BUILTIN_PANES = new Set([paneId.SESSION, paneId.APP_SETTINGS])
 const PANE_SIDES = ['left', 'right', 'center']
 
 const isPathDesynced = (syncPaths, path) => {
-  const joined = path.join(',')
-  return syncPaths.some((sub) => {
-    if (!Array.isArray(sub)) return false
-    const prefix = sub.join(',')
-    return joined === prefix || joined.startsWith(`${prefix},`)
-  })
+  return syncPaths.some(
+    (sub) =>
+      Array.isArray(sub) &&
+      sub.length <= path.length &&
+      sub.every((key, i) => String(key) === String(path[i]))
+  )
 }
 
 const getPath = (obj, path) => {
@@ -84,7 +84,7 @@ const dissocPath = (path, obj) => {
   return { ...obj, [head]: child }
 }
 
-const reconcileLocalState = (localState, serverData) => {
+export const reconcileLocalState = (localState, serverData) => {
   if (!localState || !serverData) return localState
 
   let nextState = localState
@@ -240,7 +240,10 @@ const localSlice = createSlice({
           }
         }
       }
-      return nextState
+      // Seeded desynced paths come straight from server data, so prune them
+      // against the same data using the NEW sync config (the reconcile that
+      // ran for this payload only saw the previous one).
+      return reconcileLocalState(nextState, dataState)
     })
     builder.addCase(overwriteData, (state, action) => {
       return reconcileLocalState(state, action.payload?.data)

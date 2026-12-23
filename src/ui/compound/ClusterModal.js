@@ -14,7 +14,7 @@ import { useDispatch, useSelector } from 'react-redux'
 
 import RichLabel from './RichLabel'
 
-import { deleteLocal, mutateLocal } from '../../data/local'
+import { mutateLocal } from '../../data/local'
 import {
   selectLocalizedNodeTypes,
   selectMergedNodes,
@@ -62,7 +62,6 @@ const ClusterModal = ({ title, cluster_id, mapId, ...props }) => {
   const handleClose = useCallback(() => {
     const modalPath = ['panes', 'paneState', 'center']
     const isSynced = !includesPath(R.values(sync), modalPath)
-    if (isSynced) dispatch(deleteLocal({ path: modalPath }))
     dispatch(
       mutateLocal({
         path: modalPath,

@@ -1,4 +1,9 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import {
+  createAsyncThunk,
+  createSlice,
+  isDraft,
+  original,
+} from '@reduxjs/toolkit'
 
 import websocket from '../../utils/websockets'
 import { overrideSync } from '../local/actions'
@@ -61,6 +66,23 @@ const deepMerge = (target, source) => {
   return result
 }
 
+// True when a mutateData/overwriteData action would be ignored by the data
+// reducer (versions already match). Other slices use this to skip reconciling.
+export const isNoOpVersionedUpdate = (dataState, action) => {
+  const isMutate = action.type === mutateData.type
+  const isOverwrite = action.type === overwriteData.type
+  if (!isMutate && !isOverwrite) return false
+  const arg = action.payload || {}
+  const versions = arg.versions || {}
+  if (isMutate && arg.data?.data_name == null) return true
+  if (isOverwrite && Boolean(arg.forceOverwrite)) return false
+  return areVersionsEqual(versions, dataState?.versions)
+}
+
+// Plain (non-proxy) view of the pre-update state. Avoids Immer proxy overhead
+// for large slices and keeps values safe to pass to deferred actions.
+const baseOf = (state) => (isDraft(state) ? original(state) : state)
+
 const extractDesynced = (syncObj) => {
   const desynced = {}
   if (!syncObj || typeof syncObj !== 'object') return desynced
@@ -92,10 +114,11 @@ const applyVersionedUpdate = (
   // Apply any mutation/overwrite if the resulting output is not a noop
   if (!noOperation) {
     const versionKeys = Object.keys(versions)
+    const base = baseOf(state)
     const nextState = {}
     for (let i = 0; i < versionKeys.length; i++) {
       const k = versionKeys[i]
-      nextState[k] = payloadData[k] !== undefined ? payloadData[k] : state[k]
+      nextState[k] = payloadData[k] !== undefined ? payloadData[k] : base[k]
     }
     nextState.versions = newLocalVersions
     return nextState
@@ -159,7 +182,7 @@ export const dataSlice = createSlice({
       const mutatedSlice = assocPath(
         mutation.data_path,
         mutation.data_value,
-        state[data_name]
+        baseOf(state)[data_name]
       )
       const newLocalVersions = {}
       const vKeys = Object.keys(versions)
@@ -199,16 +222,19 @@ export const dataSlice = createSlice({
       const data = arg.data || {}
 
       if ('settings' in data) {
+        // Plain snapshot: `overrideSync` is dispatched after this reducer
+        // returns, when any draft proxies would already be revoked.
+        const snapshot = baseOf(state)
         const desyncedPaths = extractDesynced(data.settings?.sync)
-        const pathsToSync = extractDesynced(state.settings?.sync)
+        const pathsToSync = extractDesynced(snapshot.settings?.sync)
 
-        const dataState = { ...state }
+        const dataState = { ...snapshot }
         for (const k of Object.keys(data)) {
           dataState[k] =
             typeof data[k] === 'object' &&
             data[k] !== null &&
             !Array.isArray(data[k])
-              ? deepMerge(state[k] || {}, data[k])
+              ? deepMerge(snapshot[k] || {}, data[k])
               : data[k]
         }
 

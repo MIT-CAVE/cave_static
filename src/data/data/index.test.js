@@ -1,17 +1,21 @@
-import { combineReducers, configureStore } from '@reduxjs/toolkit'
+import { configureStore } from '@reduxjs/toolkit'
 import { describe, expect, it } from 'vitest'
 
-import dataReducer, { mutateData, overwriteData } from '.'
+import { mutateData, overwriteData } from '.'
 
-import localReducer from '../local'
+import { mutateLocal } from '../local'
+import rootReducer from '../rootReducer'
 
-const createTestStore = () =>
-  configureStore({
-    reducer: combineReducers({
-      data: dataReducer,
-      local: localReducer,
-    }),
-  })
+const createTestStore = () => configureStore({ reducer: rootReducer })
+
+// Mimics asyncDispatchMiddleware: queued actions run after the reducer returns
+// (i.e. after Immer has revoked any drafts captured by the reducer).
+const dispatchWithAsync = (store, action) => {
+  const queue = []
+  action.asyncDispatch = (a) => queue.push(a)
+  store.dispatch(action)
+  queue.forEach((a) => store.dispatch(a))
+}
 
 describe('dataReducer synchronous mutations', () => {
   it('preserves both back-to-back mutations to panes.paneState without clobbering', () => {
@@ -100,5 +104,170 @@ describe('dataReducer synchronous mutations', () => {
     expect(state.pages.currentPage).toBe('dashboard')
     expect(state.panes.paneState.left).toEqual({})
     expect(state.versions).toEqual({ pages: 2, panes: 2 })
+  })
+
+  it('seeds desynced paths from an overwrite without touching revoked drafts', () => {
+    const store = createTestStore()
+    dispatchWithAsync(
+      store,
+      overwriteData({
+        data: {
+          settings: {
+            sync: {
+              panes: {
+                value: false,
+                data: { left: ['panes', 'paneState', 'left'] },
+              },
+            },
+          },
+          panes: {
+            data: {},
+            paneState: { left: { open: 'session', pin: true } },
+          },
+        },
+        versions: { settings: 1, panes: 1 },
+      })
+    )
+    // Second overwrite runs against non-empty state (live drafts of old slices)
+    expect(() =>
+      dispatchWithAsync(
+        store,
+        overwriteData({
+          data: {
+            settings: {
+              sync: {
+                panes: {
+                  value: false,
+                  data: { left: ['panes', 'paneState', 'left'] },
+                },
+              },
+            },
+          },
+          versions: { settings: 2, panes: 1 },
+        })
+      )
+    ).not.toThrow()
+    expect(store.getState().local.panes.paneState.left).toEqual({
+      open: 'session',
+      pin: true,
+    })
+  })
+
+  it('does not reconcile local state for a version-matched (no-op) mutation', () => {
+    const store = createTestStore()
+    store.dispatch(
+      overwriteData({
+        data: { panes: { data: {}, paneState: { left: { open: 'x' } } } },
+        versions: { panes: 1 },
+      })
+    )
+    // A local (client-only) override on a synced pane side
+    store.dispatch(
+      mutateLocal({
+        path: ['panes', 'paneState', 'left'],
+        value: { open: 'localPane' },
+        sync: false,
+      })
+    )
+    const before = store.getState().local
+    store.dispatch(
+      mutateData({
+        data: {
+          data_name: 'panes',
+          data_path: ['paneState', 'left'],
+          data_value: {},
+        },
+        versions: { panes: 1 },
+      })
+    )
+    expect(store.getState().local).toBe(before)
+    expect(store.getState().local.panes.paneState.left).toEqual({
+      open: 'localPane',
+    })
+    expect(store.getState().data.panes.paneState.left).toEqual({ open: 'x' })
+  })
+
+  it('prunes an invalid open pane on a side that the same payload newly desyncs', () => {
+    const store = createTestStore()
+    // Start with `left` synced (no desynced paths) and one valid pane
+    dispatchWithAsync(
+      store,
+      overwriteData({
+        data: {
+          settings: { sync: {} },
+          panes: {
+            data: { validPane: { name: 'Valid' } },
+            paneState: { left: { open: 'validPane' } },
+          },
+        },
+        versions: { settings: 1, panes: 1 },
+      })
+    )
+    // One payload both desyncs `left` and points it at a pane that no longer
+    // exists. Reconcile must use the NEW sync config, so it only drops `open`
+    // rather than seeding the stale pane into the local override.
+    dispatchWithAsync(
+      store,
+      overwriteData({
+        data: {
+          settings: {
+            sync: {
+              panes: {
+                value: false,
+                data: { left: ['panes', 'paneState', 'left'] },
+              },
+            },
+          },
+          panes: {
+            data: { validPane: { name: 'Valid' } },
+            paneState: { left: { open: 'removedPane', pin: true } },
+          },
+        },
+        versions: { settings: 2, panes: 2 },
+      })
+    )
+    const left = store.getState().local.panes?.paneState?.left
+    expect(left?.open).toBeUndefined()
+    // The rest of the desynced side is still seeded from the server
+    expect(left?.pin).toBe(true)
+  })
+
+  it('prunes local pane state when a deep mutation removes a pane', () => {
+    const store = createTestStore()
+    dispatchWithAsync(
+      store,
+      overwriteData({
+        data: {
+          settings: {
+            sync: {
+              panes: {
+                value: false,
+                data: { left: ['panes', 'paneState', 'left'] },
+              },
+            },
+          },
+          panes: {
+            data: { myPane: { name: 'My Pane' } },
+            paneState: { left: { open: 'myPane', pin: true } },
+          },
+        },
+        versions: { settings: 1, panes: 1 },
+      })
+    )
+    expect(store.getState().local.panes.paneState.left.open).toBe('myPane')
+
+    store.dispatch(
+      mutateData({
+        data: {
+          data_name: 'panes',
+          data_path: ['data', 'myPane'],
+          data_value: undefined,
+        },
+        versions: { settings: 1, panes: 2 },
+      })
+    )
+    const left = store.getState().local.panes.paneState.left
+    expect(left.open).toBeUndefined()
+    expect(left.pin).toBe(true)
   })
 })
