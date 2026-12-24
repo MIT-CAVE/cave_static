@@ -1,10 +1,12 @@
-import { createTheme, ThemeProvider } from '@mui/material'
+import { createTheme, Stack, ThemeProvider } from '@mui/material'
 import { useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 
 import { mutateLocal } from '../../data/local'
 import { selectMirrorMode } from '../../data/selectors'
+import NumberInput from '../../ui/compound/NumberInput'
+import TextInput from '../../ui/compound/TextInput'
 import BaseModal from '../../ui/views/common/BaseModal'
 import { LeftAppBar, RightAppBar } from '../../ui/views/common/renderAppBar'
 
@@ -83,6 +85,20 @@ const MobileAppBar = () => {
     </ThemeProvider>
   )
 }
+
+const MobileNativeKeyboardInputs = () => (
+  <ThemeProvider theme={mobileTheme}>
+    <Stack spacing={2} sx={{ width: 320 }}>
+      <TextInput label="Mobile text" value="" onClickAway={() => {}} />
+      <NumberInput
+        label="Mobile number"
+        value={0}
+        numberFormat={{ precision: 2 }}
+        onClickAway={() => {}}
+      />
+    </Stack>
+  </ThemeProvider>
+)
 
 const mobileAppBarStories = {
   title: 'Workspaces/MobileUI',
@@ -173,6 +189,39 @@ export const MobileAppBarAndDockBar = {
     await checkAppBar(false)
     await userEvent.click(canvas.getByText('Toggle mirror mode'))
     await checkAppBar(true)
+  },
+}
+
+export const MobileInputsUseNativeKeyboard = {
+  render: () => <MobileNativeKeyboardInputs />,
+  parameters: {
+    layoutWidth: '390px',
+    layoutHeight: '300px',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const textInput = canvas.getByRole('textbox', { name: 'Mobile text' })
+    await userEvent.click(textInput)
+    await expect(textInput).toHaveFocus()
+    await userEvent.type(textInput, 'native')
+    await expect(textInput).toHaveValue('native')
+
+    fireEvent.touchStart(textInput)
+    fireEvent.touchEnd(textInput)
+    const virtualKeyboard = canvasElement.ownerDocument.body.querySelector(
+      '[data-virtual-keyboard]'
+    )
+    await waitFor(() =>
+      expect(getComputedStyle(virtualKeyboard).visibility).toBe('hidden')
+    )
+
+    const numberInput = canvas.getByRole('textbox', {
+      name: 'Mobile number',
+    })
+    await expect(numberInput).toHaveAttribute('inputmode', 'decimal')
+    await expect(canvas.queryByRole('button', { name: 'Open keyboard' })).toBe(
+      null
+    )
   },
 }
 

@@ -44,6 +44,7 @@ const NumberInput = ({
     handleSelectionChange,
     virtualKeyboard,
     focused,
+    isMobile,
   } = useVirtualKeyboard({
     keyboardLayout: 'numPad',
     disabled,
@@ -149,19 +150,25 @@ const NumberInput = ({
       helperText={help}
       slotProps={{
         ...slotProps,
+        htmlInput: {
+          inputMode: 'decimal',
+          ...slotProps?.htmlInput,
+        },
         input: {
           readOnly,
           ...(!(disabled || readOnly) && {
             endAdornment: (
               <InputAdornment position="end">
                 {endAdornments}
-                <IconButton
-                  size="small"
-                  onClick={handleKeyboardToggle}
-                  onMouseDown={handleKeyboardMouseDown}
-                >
-                  <BiSolidKeyboard />
-                </IconButton>
+                {!isMobile && (
+                  <IconButton
+                    size="small"
+                    onClick={handleKeyboardToggle}
+                    onMouseDown={handleKeyboardMouseDown}
+                  >
+                    <BiSolidKeyboard />
+                  </IconButton>
+                )}
                 {color !== 'default' && statusIcon && getStatusIcon(color)}
               </InputAdornment>
             ),

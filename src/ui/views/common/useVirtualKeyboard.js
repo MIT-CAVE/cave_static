@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@mui/material'
 import * as R from 'ramda'
 import { useRef, useEffect, useCallback } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
@@ -33,6 +34,7 @@ export function useVirtualKeyboard({
 
   const virtualKeyboard = useSelector(selectVirtualKeyboard)
   const dispatch = useDispatch()
+  const isMobile = useMediaQuery('(max-width: 768px)')
 
   // Sync caret position between input and virtual keyboard
   useEffect(() => {
@@ -62,7 +64,7 @@ export function useVirtualKeyboard({
       if (disabled) return
       // Display the keyboard in case the
       // focus shifted to another input field
-      if (virtualKeyboard.isOpen) {
+      if (virtualKeyboard.isOpen && !isMobile) {
         setTimeout(() => {
           dispatch(setIsOpen(true))
           dispatch(setLayout(keyboardLayout))
@@ -71,7 +73,14 @@ export function useVirtualKeyboard({
       focused.current = true
       onFocusProp?.(event)
     },
-    [disabled, virtualKeyboard.isOpen, onFocusProp, dispatch, keyboardLayout]
+    [
+      disabled,
+      isMobile,
+      virtualKeyboard.isOpen,
+      onFocusProp,
+      dispatch,
+      keyboardLayout,
+    ]
   )
 
   const handleBlur = useCallback(
@@ -115,7 +124,7 @@ export function useVirtualKeyboard({
       if (disabled) return
       // delay so that clicking on the keyboard button doesn't immediately
       // close the keyboard due to onClick event
-      if (!isTouchDragging.current && !virtualKeyboard.isOpen) {
+      if (!isMobile && !isTouchDragging.current && !virtualKeyboard.isOpen) {
         setTimeout(() => {
           dispatch(setIsOpen(true))
           dispatch(setLayout(keyboardLayout))
@@ -123,18 +132,25 @@ export function useVirtualKeyboard({
       }
       onTouchEndProp?.(event)
     },
-    [disabled, virtualKeyboard.isOpen, onTouchEndProp, dispatch, keyboardLayout]
+    [
+      disabled,
+      isMobile,
+      virtualKeyboard.isOpen,
+      onTouchEndProp,
+      dispatch,
+      keyboardLayout,
+    ]
   )
 
   // Handle virtual keyboard enter (blur on enter)
   useEffect(() => {
-    if (focused.current && virtualKeyboard.enter) {
+    if (!isMobile && focused.current && virtualKeyboard.enter) {
       inputRef.current?.blur()
       dispatch(setIsOpen(false))
       dispatch(setLastKeyPress('{blur}'))
       dispatch(setEnter(false))
     }
-  }, [dispatch, virtualKeyboard.enter])
+  }, [dispatch, isMobile, virtualKeyboard.enter])
 
   // Caret sync
   const handleSelectionChange = useCallback(() => {
@@ -151,6 +167,7 @@ export function useVirtualKeyboard({
   }, [dispatch])
 
   const handleKeyboardToggle = useCallback(() => {
+    if (isMobile) return
     const nextOpen = !virtualKeyboard.isOpen
     if (!focused.current) {
       inputRef.current?.focus()
@@ -170,6 +187,7 @@ export function useVirtualKeyboard({
     dispatch,
     handleSelectionChange,
     keyboardLayout,
+    isMobile,
     virtualKeyboard.isOpen,
     onFocusProp,
   ])
@@ -183,6 +201,7 @@ export function useVirtualKeyboard({
     focused,
     isInternalChange,
     isOpen: virtualKeyboard.isOpen,
+    isMobile,
     virtualKeyboard, // REVIEW: Consider deprecating this and accessing it from `selectVirtualKeyboard` directly in the component
     handleFocus,
     handleBlur,

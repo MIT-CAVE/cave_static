@@ -58,6 +58,7 @@ const TextInput = ({
     handleKeyboardToggle,
     handleKeyboardMouseDown,
     handleSelectionChange,
+    isMobile,
   } = useVirtualKeyboard({
     keyboardLayout: 'default',
     disabled,
@@ -169,13 +170,15 @@ const TextInput = ({
             endAdornment: (
               <InputAdornment position="end">
                 {endAdornments}
-                <IconButton
-                  size="small"
-                  onClick={handleKeyboardToggle}
-                  onMouseDown={handleKeyboardMouseDown}
-                >
-                  <BiSolidKeyboard />
-                </IconButton>
+                {!isMobile && (
+                  <IconButton
+                    size="small"
+                    onClick={handleKeyboardToggle}
+                    onMouseDown={handleKeyboardMouseDown}
+                  >
+                    <BiSolidKeyboard />
+                  </IconButton>
+                )}
                 {color !== 'default' && statusIcon && getStatusIcon(color)}
               </InputAdornment>
             ),

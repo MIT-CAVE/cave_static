@@ -70,6 +70,7 @@ const ComboboxBase = ({
     handleKeyboardToggle,
     handleKeyboardMouseDown,
     handleSelectionChange,
+    isMobile,
   } = useVirtualKeyboard({
     keyboardLayout: 'default',
     disabled: disabled || readOnly,
@@ -129,20 +130,24 @@ const ComboboxBase = ({
   const addEndAdornment = useCallback(
     (adornment) => {
       const children = Children.toArray(adornment.props.children)
-      children.unshift(
-        endAdornments,
-        <IconButton
-          key="virtual-kb"
-          size="small"
-          onClick={handleKeyboardToggle}
-          onMouseDown={handleKeyboardMouseDown}
-        >
-          <BiSolidKeyboard />
-        </IconButton>
-      )
+      if (isMobile) {
+        children.unshift(endAdornments)
+      } else {
+        children.unshift(
+          endAdornments,
+          <IconButton
+            key="virtual-kb"
+            size="small"
+            onClick={handleKeyboardToggle}
+            onMouseDown={handleKeyboardMouseDown}
+          >
+            <BiSolidKeyboard />
+          </IconButton>
+        )
+      }
       return cloneElement(adornment, {}, children)
     },
-    [endAdornments, handleKeyboardMouseDown, handleKeyboardToggle]
+    [endAdornments, handleKeyboardMouseDown, handleKeyboardToggle, isMobile]
   )
 
   const renderOption = useCallback(

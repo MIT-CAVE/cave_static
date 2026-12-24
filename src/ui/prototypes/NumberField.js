@@ -8,6 +8,7 @@ import {
   InputAdornment,
   InputLabel,
   OutlinedInput,
+  useMediaQuery,
 } from '@mui/material'
 import PropTypes from 'prop-types'
 import * as R from 'ramda'
@@ -105,6 +106,7 @@ const NumberField = ({
   const localInputRef = useRef(null)
   const dispatch = useDispatch()
   const virtualKeyboard = useSelector(selectVirtualKeyboard)
+  const isMobile = useMediaQuery('(max-width: 768px)')
 
   const commitTimeoutRef = useRef(-1)
 
@@ -199,7 +201,12 @@ const NumberField = ({
     }
   }
 
-  const showKeyboardToggle = !(hideKeyboardToggle || readOnly || disabled)
+  const showKeyboardToggle = !(
+    isMobile ||
+    hideKeyboardToggle ||
+    readOnly ||
+    disabled
+  )
   const shouldShiftKeyboardToggle =
     showKeyboardToggle && (!spinner || spinner === 'left')
   const controlled = defaultValue === undefined
@@ -299,6 +306,7 @@ const NumberField = ({
                     input: {
                       ...props,
                       disabled,
+                      inputMode: props.inputMode ?? 'decimal',
                       value: state.focused
                         ? state.inputValue
                         : // Show formatted value when input is blurred

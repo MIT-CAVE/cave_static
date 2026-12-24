@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@mui/material'
 import * as R from 'ramda'
 import { useRef, useEffect, useCallback } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
@@ -80,6 +81,7 @@ const useVirtualKeyboardAlt = ({
 
   const virtualKeyboard = useSelector(selectVirtualKeyboard)
   const dispatch = useDispatch()
+  const isMobile = useMediaQuery('(max-width: 768px)')
 
   // Sync caret position between input and virtual keyboard
   useEffect(() => {
@@ -149,6 +151,7 @@ const useVirtualKeyboardAlt = ({
       // directly and fire an extra `input` event that races the blur-triggered
       // commit.
       if (
+        !isMobile &&
         virtualKeyboard.isOpen &&
         virtualKeyboard.activeFieldId === fieldId &&
         virtualKeyboard.inputValue !== unformattedValueRef.current
@@ -187,6 +190,7 @@ const useVirtualKeyboardAlt = ({
       disabled,
       fieldId,
       virtualKeyboard.activeFieldId,
+      isMobile,
       virtualKeyboard.isOpen,
       virtualKeyboard.inputValue,
       inputRef,
@@ -219,7 +223,7 @@ const useVirtualKeyboardAlt = ({
       if (disabled) return
       // delay so that clicking on the keyboard button doesn't immediately
       // close the keyboard due to onClick event
-      if (!isTouchDragging.current && !virtualKeyboard.isOpen) {
+      if (!isMobile && !isTouchDragging.current && !virtualKeyboard.isOpen) {
         setTimeout(() => {
           dispatch(setIsOpen(true))
           dispatch(setLayout(keyboardLayout))
@@ -227,7 +231,7 @@ const useVirtualKeyboardAlt = ({
       }
       onTouchEndPropRef.current?.(event)
     },
-    [disabled, virtualKeyboard.isOpen, dispatch, keyboardLayout]
+    [disabled, isMobile, virtualKeyboard.isOpen, dispatch, keyboardLayout]
   )
 
   // Update the field when user types on virtual keyboard
@@ -276,6 +280,7 @@ const useVirtualKeyboardAlt = ({
   // Handle virtual keyboard enter (blur on enter)
   useEffect(() => {
     if (
+      isMobile ||
       !focused ||
       !virtualKeyboard.enter ||
       virtualKeyboard.activeFieldId !== fieldId
@@ -311,6 +316,7 @@ const useVirtualKeyboardAlt = ({
     dispatch(setEnter(false))
   }, [
     dispatch,
+    isMobile,
     fieldId,
     focused,
     inputRef,
@@ -337,6 +343,7 @@ const useVirtualKeyboardAlt = ({
   }, [dispatch, inputRef])
 
   const handleKeyboardToggle = useCallback(() => {
+    if (isMobile) return
     const nextOpen = !virtualKeyboard.isOpen
     if (!focused) {
       inputRef.current?.focus()
@@ -358,6 +365,7 @@ const useVirtualKeyboardAlt = ({
     handleSelectionChange,
     inputRef,
     keyboardLayout,
+    isMobile,
     virtualKeyboard.isOpen,
     unformattedValue,
     updateVirtualKeyboardValue,
@@ -368,6 +376,7 @@ const useVirtualKeyboardAlt = ({
     focused,
     isInternalChange,
     isOpen: virtualKeyboard.isOpen,
+    isMobile,
     virtualKeyboard, // REVIEW: Consider deprecating this and accessing it from `selectVirtualKeyboard` directly in the component
     handleChange,
     handleFocus,

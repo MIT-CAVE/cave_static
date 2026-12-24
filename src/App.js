@@ -19,6 +19,10 @@ import {
   selectSettingsIconUrl,
   selectSync,
 } from './data/selectors'
+import {
+  setEnter,
+  setIsOpen as setVirtualKeyboardOpen,
+} from './data/utilities/virtualKeyboardSlice'
 import { ErrorBoundary } from './ui/compound'
 import { OverlayContainerContext } from './ui/draggables'
 import DockBar from './ui/draggables/DockBar'
@@ -184,6 +188,12 @@ const App = () => {
   const isMobile = useMediaQuery('(max-width: 768px)')
 
   useEffect(() => {
+    if (!isMobile) return
+    dispatch(setVirtualKeyboardOpen(false))
+    dispatch(setEnter(false))
+  }, [dispatch, isMobile])
+
+  useEffect(() => {
     if (!hasData) {
       hasPreloadedIcons.current = false
       return
@@ -282,7 +292,7 @@ const App = () => {
             isChartModalOpen={isChartModalOpen}
           />
         </Box>
-        <VirtualKeyboard />
+        {!isMobile && <VirtualKeyboard />}
       </ThemeProvider>
     </StyledEngineProvider>
   )

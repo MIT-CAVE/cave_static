@@ -9,6 +9,7 @@ import Dashboard from '../../../ui/views/dashboard/Dashboard'
 // The size of the container of the dashboard, and so of the grid
 const WIDTH = 816
 const HEIGHT = 616
+const setIsChartModalOpen = () => {}
 
 const dashboardStories = {
   title: 'Views/Dashboard/Dashboard',
@@ -64,7 +65,7 @@ const render = () => (
   <StrictMode>
     <Controls />
     <div style={{ width: WIDTH, height: HEIGHT, display: 'flex' }}>
-      <Dashboard />
+      <Dashboard {...{ setIsChartModalOpen }} />
     </div>
   </StrictMode>
 )
